@@ -67,9 +67,15 @@ function onBackupFileChange(el) {
         <button type=button data-cp-action="backup/restoreLocal" <?php echo $downloadDisabled; ?>> <?php echo $e('backup.restore_local'); ?> </button>
         &nbsp;
         <label class="mtt-settings-upload-button">
-            <input type="file" name="file" onchange="return onBackupFileChange(this)" data-cp-action="backup/restore">
+            <input type="file" name="file" onchange="return onBackupFileChange(this)"
+                   data-cp-action="backup/restore"
+                   data-upload-purpose="backup.restore"
+                   data-upload-progress="#backup_upload_status"
+                   data-upload-cancel="#backup_upload_cancel">
             <?php echo $e('backup.restore_upload'); ?>
         </label>
+        <span id="backup_upload_status" class="mtt-upload-status"></span>
+        <button type="button" id="backup_upload_cancel" style="display:none"> <?php echo $e('set_cancel'); ?> </button>
     </div>
 </div>
 

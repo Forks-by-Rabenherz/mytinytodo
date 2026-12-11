@@ -109,6 +109,7 @@ final class ApiApplication
         require_once(MTTINC. 'api/AuthController.php');
         require_once(MTTINC. 'api/ExtSettingsController.php');
         require_once(MTTINC. 'api/AccessControl.php');
+        require_once(MTTINC. 'api/UploadsController.php');
     }
 
     /**

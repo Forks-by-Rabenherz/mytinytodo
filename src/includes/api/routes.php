@@ -57,6 +57,18 @@ return [
     '/(login|logout|session|resetPassword|newPassword)' => [
         'POST' => [ AuthController::class , 'postAction' ],
     ],
+    '/uploads/([a-f0-9]{32})/chunks/(\d+)' => [
+        'POST' => [ UploadsController::class, 'postChunk' ],
+    ],
+    '/uploads/([a-f0-9]{32})/complete' => [
+        'POST' => [ UploadsController::class, 'postComplete' ],
+    ],
+    '/uploads/([a-f0-9]{32})' => [
+        'DELETE' => [ UploadsController::class, 'deleteUpload' ],
+    ],
+    '/uploads' => [
+        'POST' => [ UploadsController::class, 'postStart' ],
+    ],
     '/ext-settings/(.+)' => [
         'GET'     => [ ExtSettingsController::class , 'get', false, ApiApplication::API_OWNER_CONTROLPANEL ],
         'PUT'     => [ ExtSettingsController::class , 'put', false, ApiApplication::API_OWNER_CONTROLPANEL ],
