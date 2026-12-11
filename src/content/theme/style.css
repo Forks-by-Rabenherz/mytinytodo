@@ -1679,6 +1679,7 @@ li.mtt-item-hidden { display:none; }
   color: var(--color-text-default);
   text-decoration: none;
   display: inline-block;
+  line-height: normal;
 }
 .mtt-settings-table button:disabled {
   background-color: var(--color-btn-hover);
