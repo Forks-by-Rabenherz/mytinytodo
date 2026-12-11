@@ -130,6 +130,8 @@ class Lang
             'confirmDeleteMulti',
             'confirmLeave',
             'error',
+            'error413',
+            'fileTooLarge',
             'denied',
             'listNotFound',
             'noPublicLists',

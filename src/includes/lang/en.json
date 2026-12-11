@@ -1,7 +1,7 @@
 {
     "_header": {
         "ver": "v2.0",
-        "date": "2026-12-05",
+        "date": "2026-12-11",
         "language": "English",
         "original_name": "English",
         "authors": [
@@ -265,6 +265,8 @@
     "confirmDeleteMulti": "Are you sure you want to delete the tasks?",
     "confirmLeave": "There can be unsaved data. Do you really want to leave?",
     "error": "Some error occurred",
+    "error413": "The server rejected the upload: the request is too large (HTTP 413).",
+    "fileTooLarge": "File is too large. Maximum allowed size is %s.",
     "denied": "Access denied",
     "listNotFound": "List not found",
     "taskNotFound": "Task not found",
@@ -306,6 +308,8 @@
     "backup.d_restore": "Will delete all records in existing database before restoring.",
     "backup.restore_local": "Restore",
     "backup.restore_upload": "Upload and Restore…",
+    "upload_cant_open": "Can't open the uploaded file.",
+    "upload_error": "File upload failed (error code: %s).",
     "set_updater": "Updates",
     "updater.urlconfigwarning": "Enable PHP 'allow_url_fopen' directive to be able to download updates.",
     "updater.tarwarning": "Update is not possible, 'tar' utility is not found.",

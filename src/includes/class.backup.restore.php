@@ -18,6 +18,17 @@ class Restore
 {
     const supportedDbVersions = ['1.8', '2.0'];
 
+    private const UPLOAD_ERROR_NAMES = [
+        UPLOAD_ERR_OK => 'UPLOAD_ERR_OK',
+        UPLOAD_ERR_INI_SIZE => 'UPLOAD_ERR_INI_SIZE',
+        UPLOAD_ERR_FORM_SIZE => 'UPLOAD_ERR_FORM_SIZE',
+        UPLOAD_ERR_PARTIAL => 'UPLOAD_ERR_PARTIAL',
+        UPLOAD_ERR_NO_FILE => 'UPLOAD_ERR_NO_FILE',
+        UPLOAD_ERR_NO_TMP_DIR => 'UPLOAD_ERR_NO_TMP_DIR',
+        UPLOAD_ERR_CANT_WRITE => 'UPLOAD_ERR_CANT_WRITE',
+        UPLOAD_ERR_EXTENSION => 'UPLOAD_ERR_EXTENSION',
+    ];
+
     public ?string $lastErrorString = null;
     private string $filename;
     private XMLReader $reader;
@@ -43,17 +54,71 @@ class Restore
 
     function isUploaded(): bool
     {
-        if (!isset($_FILES['file']) || !isset($_FILES['file']['name']) || !isset($_FILES['file']['tmp_name'])) {
-            $this->lastErrorString = "Not uploaded";
+        if ($this->isPostMaxSizeExceeded()) {
+            $this->lastErrorString = __('fileTooLarge', false, (string)ini_get('post_max_size'));
             return false;
         }
 
-        $this->filename = $_FILES['file']['tmp_name'];
+        if (!isset($_FILES['file']) || !is_array($_FILES['file'])) {
+            $this->lastErrorString = __('upload_error', false, self::uploadErrorName(UPLOAD_ERR_NO_FILE));
+            return false;
+        }
+
+        $error = (int)($_FILES['file']['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($error !== UPLOAD_ERR_OK) {
+            $this->lastErrorString = __('upload_error', false, self::uploadErrorName($error));
+            return false;
+        }
+
+        if (!isset($_FILES['file']['name']) || !isset($_FILES['file']['tmp_name'])
+            || !is_string($_FILES['file']['tmp_name']) || $_FILES['file']['tmp_name'] === '') {
+            $this->lastErrorString = __('upload_error', false, self::uploadErrorName(UPLOAD_ERR_NO_FILE));
+            return false;
+        }
+
+        $this->filename = (string)$_FILES['file']['tmp_name'];
         if (!file_exists($this->filename) || !is_readable($this->filename)) {
-            $this->lastErrorString = "Can't open file";
+            $this->lastErrorString = __('upload_cant_open');
             return false;
         }
         return true;
+    }
+
+    private static function uploadErrorName(int $error): string
+    {
+        return self::UPLOAD_ERROR_NAMES[$error] ?? (string)$error;
+    }
+
+    private function isPostMaxSizeExceeded(): bool
+    {
+        if (!empty($_FILES) || !empty($_POST)) {
+            return false;
+        }
+        $contentLength = (int)($_SERVER['CONTENT_LENGTH'] ?? 0);
+        $postMaxSize = self::iniSizeToBytes((string)ini_get('post_max_size'));
+        return $contentLength > 0 && $postMaxSize > 0 && $contentLength > $postMaxSize;
+    }
+
+    private static function iniSizeToBytes(string $value): int
+    {
+        $value = trim($value);
+        if ($value === '' || $value === '-1') {
+            return 0; // unlimited
+        }
+        $unit = strtolower(substr($value, -1));
+        $bytes = (int)$value;
+        if ($unit === 'g') {
+            $bytes *= 1024;
+            $unit = 'm';
+        }
+        if ($unit === 'm') {
+            $bytes *= 1024;
+            $unit = 'k';
+        }
+        if ($unit === 'k') {
+            $bytes *= 1024;
+        }
+        return $bytes;
     }
 
     function isLocal(string $filename): bool

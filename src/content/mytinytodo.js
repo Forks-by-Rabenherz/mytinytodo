@@ -175,6 +175,7 @@ const mtt = window.mytinytodo = {
         flashMaxVisible: 3, // maximum number of simultaneously visible notifications
         flashInfoTimeout: 5000, // auto-dismiss timeout for info notifications in ms
         flashErrorTimeout: 10000, // auto-dismiss timeout for error notifications in ms
+        maxUploadSize: 0, // bytes; 0 = no limit; client-side pre-check before uploading files
     },
 
     timers: {
@@ -918,6 +919,9 @@ const mtt = window.mytinytodo = {
                 errtxt = 'Bad connection';
             else if (request.responseJSON && request.responseJSON.error)
                 errtxt = request.responseJSON.error;
+            else if (request.status == 413) {
+                errtxt = mtt.lang.get('error413');
+            }
             else if(request.status == 403)
                 errtxt = request.responseText;
             else if (request.status != 200)
@@ -3486,6 +3490,20 @@ function escapeHtml(str) {
 }
 
 
+function formatFileSize(bytes)
+{
+    if (!bytes) return '0 B';
+    const units = ['B', 'KB', 'MB', 'GB'];
+    let value = bytes;
+    let unit = 0;
+    while (value >= 1000 && unit < units.length - 1) {
+        value /= 1000;
+        ++unit;
+    }
+    const rounded = Math.round(value * 10) / 10;
+    return rounded + ' ' + units[unit];
+}
+
 function slmenuOnListsLoaded()
 {
     if (mtt.menus.selectlist) {
@@ -4078,6 +4096,18 @@ mtt.extensionSettingsAction = extensionSettingsAction;
 
 function cpAction(el, action, formData)
 {
+    if (formData && typeof formData.get === 'function') {
+        const file = formData.get('file');
+        const maxUploadSize = mtt.options.maxUploadSize;
+        if (maxUploadSize > 0 && file && typeof file.size === 'number' && file.size > maxUploadSize) {
+            const maxSize = formatFileSize(maxUploadSize);
+            mttErrorAlert(mtt.lang.get('fileTooLarge').replace('%s', maxSize));
+            if (el && typeof el.value !== 'undefined') {
+                el.value = '';
+            }
+            return;
+        }
+    }
     const success = function(json) {
         if (json.error || !json.ok) {
             mttErrorAlert(json.error ? json.error : "Error");
