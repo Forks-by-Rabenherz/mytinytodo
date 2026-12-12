@@ -135,10 +135,9 @@ final class ApiApplication
     private function applyMethodOverride(ApiRequest $req): ?ApiResponse
     {
         # Simulate REST API http methods
-        if ($req->method !== 'GET' && $req->contentType === 'application/json') {
-            if ($req->decodeJsonBody() === false) {
-                return new ErrorApiResponse("Failed to parse JSON body", 500);
-            }
+        $contentType = strtolower($req->contentType);
+        if ($req->method !== 'GET' && str_starts_with($contentType, 'application/json')) {
+            $req->decodeJsonBody();
             if (isset($req->jsonBody['_method'])) {
                 if (!is_string($req->jsonBody['_method'])) {
                     return new ErrorApiResponse("Unexpected method", 500);

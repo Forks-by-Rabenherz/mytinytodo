@@ -115,7 +115,7 @@ class ApiRequest
     public $path;
     public $method;
     public $contentType;
-    public $jsonBody;
+    public $jsonBody = [];
 
     function __construct() {
         $this->path = self::getApiPath();
@@ -124,7 +124,7 @@ class ApiRequest
     }
 
     function decodeJsonBody() {
-        $this->jsonBody = json_decode( file_get_contents('php://input'), true, 10, JSON_INVALID_UTF8_SUBSTITUTE );
+        $this->jsonBody = json_decode( file_get_contents('php://input'), true, 10, JSON_INVALID_UTF8_SUBSTITUTE|JSON_THROW_ON_ERROR );
         if (!is_array($this->jsonBody)) {
             $this->jsonBody = [];
         }

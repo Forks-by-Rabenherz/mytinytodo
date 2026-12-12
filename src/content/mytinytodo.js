@@ -4158,7 +4158,7 @@ function startChunkedUpload(el, file, purpose, action, success)
                 el.value = '';
             }
         }
-        if (progressEl) {
+        if (!progressOnly && progressEl) {
             progressEl.textContent = '';
         }
         if (cancelEl) {

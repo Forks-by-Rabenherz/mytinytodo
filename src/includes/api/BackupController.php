@@ -102,24 +102,19 @@ class BackupController extends \ApiController implements \MTTControlPanelHttpApi
     function _postRestore(bool $isLocal = false)
     {
         $body = $this->req->jsonBody;
-        if (!is_array($body)) {
-            $body = $this->req->decodeJsonBody();
-        }
         $uploadId = (string)($body['uploadId'] ?? '');
         if ($uploadId !== '') {
             $this->restoreFromUpload($uploadId);
             return;
         }
 
-        require_once(MTTINC. 'class.backup.backup.php');
-        require_once(MTTINC. 'class.backup.restore.php');
         $restore = new Restore();
 
         $filePresent = false;
         if ($isLocal) {
             $filePresent = $restore->isLocal(self::backupFilePath());
         }
-        else        {
+        else {
             $filePresent = $restore->isUploaded();
         }
         if (!$filePresent) {

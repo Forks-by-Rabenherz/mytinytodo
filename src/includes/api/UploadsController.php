@@ -62,7 +62,7 @@ class UploadsController extends ApiController
     {
         $this->access->checkLoggedIn();
 
-        $data = $this->jsonBody();
+        $data = $this->req->jsonBody;
         $purpose = trim((string)($data['purpose'] ?? ''));
         $name = (string)($data['name'] ?? '');
         $size = (int)($data['size'] ?? 0);
@@ -227,15 +227,6 @@ class UploadsController extends ApiController
 
         $manager->abort($uploadId);
         $this->response->data = ['ok' => true];
-    }
-
-    private function jsonBody(): array
-    {
-        $body = $this->req->jsonBody;
-        if (!is_array($body)) {
-            $body = $this->req->decodeJsonBody();
-        }
-        return is_array($body) ? $body : [];
     }
 
     private function uploadContext(): UploadContext

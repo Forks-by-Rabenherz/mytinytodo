@@ -70,8 +70,10 @@ class Restore
             return false;
         }
 
-        if (!isset($_FILES['file']['name']) || !isset($_FILES['file']['tmp_name'])
-            || !is_string($_FILES['file']['tmp_name']) || $_FILES['file']['tmp_name'] === '') {
+        if (!isset($_FILES['file']['name'])
+            || !isset($_FILES['file']['tmp_name'])
+            || !is_string($_FILES['file']['tmp_name'])
+            || $_FILES['file']['tmp_name'] === '') {
             $this->lastErrorString = __('upload_error', false, self::uploadErrorName(UPLOAD_ERR_NO_FILE));
             return false;
         }
