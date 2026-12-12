@@ -15,7 +15,7 @@ require_once(MTTINC. 'class.upload.types.php');
  */
 final class UploadManager
 {
-    public const DEFAULT_CHUNK_SIZE = 500000;
+    public const DEFAULT_CHUNK_SIZE = 750000;
     public const MIN_CHUNK_SIZE = 1024;
     public const MAX_UPLOAD_SIZE = 536870912; // 512 MiB
     public const SESSION_TTL = 3600;
@@ -62,6 +62,7 @@ final class UploadManager
         if (!$this->ensureBaseDir()) {
             return null;
         }
+        $this->cleanupExpired();
 
         try {
             $uploadId = bin2hex(random_bytes(16));
@@ -204,6 +205,12 @@ final class UploadManager
             return null;
         }
 
+        $dest = $this->sessionDir($uploadId). '/'. self::ASSEMBLED_FILE;
+        if (is_file($dest) && is_readable($dest) && filesize($dest) === $session->size) {
+            $this->removeChunks($uploadId, $session->totalChunks);
+            return $dest;
+        }
+
         $totalSize = 0;
         for ($i = 0; $i < $session->totalChunks; $i++) {
             $path = $this->chunkPath($uploadId, $i);
@@ -255,7 +262,30 @@ final class UploadManager
             $this->fail('size_mismatch', 'Assembled file size does not match');
             return null;
         }
+        $this->removeChunks($uploadId, $session->totalChunks);
         return $dest;
+    }
+
+    public function getAssembledPath(string $uploadId): ?string
+    {
+        $this->resetError();
+        $session = $this->getSession($uploadId);
+        if ($session === null) {
+            return null;
+        }
+
+        $path = $this->sessionDir($uploadId). '/'. self::ASSEMBLED_FILE;
+        if (!is_file($path) || !is_readable($path)) {
+            $this->fail('assembled_not_found', 'Assembled file not found');
+            return null;
+        }
+
+        $size = filesize($path);
+        if ($size === false || $size !== $session->size) {
+            $this->fail('assembled_size_mismatch', 'Assembled file size does not match');
+            return null;
+        }
+        return $path;
     }
 
     public function abort(string $uploadId): void
@@ -352,6 +382,13 @@ final class UploadManager
     private function chunkPath(string $uploadId, int $index): string
     {
         return $this->sessionDir($uploadId). '/'. sprintf('chunk-%06d.part', $index);
+    }
+
+    private function removeChunks(string $uploadId, int $totalChunks): void
+    {
+        for ($i = 0; $i < $totalChunks; $i++) {
+            @unlink($this->chunkPath($uploadId, $i));
+        }
     }
 
     private function writeSession(UploadSession $session): bool

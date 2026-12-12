@@ -55,31 +55,6 @@ final class UploadSession
 }
 
 /**
- * Result returned by an upload handler.
- */
-final class UploadResult
-{
-    private function __construct(
-        public readonly bool $ok,
-        public readonly string $error = '',
-        public readonly string $msg = '',
-        public readonly string $redirect = '',
-        public readonly array $data = []
-    ) {
-    }
-
-    public static function success(string $msg = '', string $redirect = '', array $data = []): self
-    {
-        return new self(true, '', $msg, $redirect, $data);
-    }
-
-    public static function error(string $error, array $data = []): self
-    {
-        return new self(false, $error, '', '', $data);
-    }
-}
-
-/**
  * Error raised by an upload handler before or during upload processing.
  */
 final class UploadException extends \RuntimeException
@@ -107,9 +82,9 @@ final class UploadContext
 }
 
 /**
- * Scenario-specific processing of an assembled upload.
+ * Scenario-specific upload policy.
  */
-interface UploadHandler
+interface UploadPolicy
 {
     /**
      * Checks permissions before an upload session is created.
@@ -120,14 +95,30 @@ interface UploadHandler
     public function authorize(UploadContext $context, array $meta): void;
 
     /**
-     * Checks that the created session is allowed by this handler.
+     * Checks that the created session is allowed by this policy.
      *
      * @throws UploadException
      */
     public function validate(UploadSession $session): void;
+}
 
-    /**
-     * Processes the assembled file.
-     */
-    public function handle(string $filePath, UploadSession $session): UploadResult;
+/**
+ * Upload policy for restoring a database backup.
+ */
+final class BackupRestoreUploadPolicy implements UploadPolicy
+{
+    public function authorize(UploadContext $context, array $meta): void
+    {
+        if (!$context->isAdmin) {
+            throw new UploadException('access_denied', __('denied'), 403);
+        }
+    }
+
+    public function validate(UploadSession $session): void
+    {
+        $extension = strtolower(pathinfo($session->originalName, PATHINFO_EXTENSION));
+        if ($extension !== 'xml') {
+            throw new UploadException('invalid_file_type', 'Invalid backup file extension', 400);
+        }
+    }
 }

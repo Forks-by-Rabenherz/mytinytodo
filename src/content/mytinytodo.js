@@ -175,7 +175,7 @@ const mtt = window.mytinytodo = {
         flashMaxVisible: 3, // maximum number of simultaneously visible notifications
         flashInfoTimeout: 5000, // auto-dismiss timeout for info notifications in ms
         flashErrorTimeout: 10000, // auto-dismiss timeout for error notifications in ms
-        maxUploadSize: 500000, // bytes; 0 = no limit; client-side pre-check before uploading files
+        maxUploadSize: 750000, // bytes; 0 = no limit; client-side pre-check before uploading files
         uploadChunkRetries: 2,
         uploadChunkRetryDelay: 1000,
         uploadChunkSize: 0, // 0 = use chunk size from server
@@ -917,6 +917,10 @@ const mtt = window.mytinytodo = {
         });
 
         $(document).ajaxError(function(event, request, settings) {
+            if (settings && typeof settings.mttErrorCallback === 'function') {
+                settings.mttErrorCallback(request);
+            }
+
             let errtxt;
             if (request.status == 0)
                 errtxt = 'Bad connection';
@@ -3493,20 +3497,6 @@ function escapeHtml(str) {
 }
 
 
-function formatFileSize(bytes)
-{
-    if (!bytes) return '0 B';
-    const units = ['B', 'KB', 'MB', 'GB'];
-    let value = bytes;
-    let unit = 0;
-    while (value >= 1000 && unit < units.length - 1) {
-        value /= 1000;
-        ++unit;
-    }
-    const rounded = Math.round(value * 10) / 10;
-    return rounded + ' ' + units[unit];
-}
-
 function slmenuOnListsLoaded()
 {
     if (mtt.menus.selectlist) {
@@ -4129,11 +4119,11 @@ function cpAction(el, action, formData)
         if (maxUploadSize > 0 && file && typeof file.size === 'number' && file.size > maxUploadSize) {
             const purpose = el && el.dataset ? el.dataset.uploadPurpose : '';
             if (purpose) {
-                startChunkedUpload(el, file, purpose, success);
+                const action = el && el.dataset ? el.dataset.cpAction : '';
+                startChunkedUpload(el, file, purpose, action, success);
             }
             else {
-                const maxSize = formatFileSize(maxUploadSize);
-                mttErrorAlert(mtt.lang.get('fileTooLarge').replace('%s', maxSize));
+                mttErrorAlert('data-upload-purpose not set');
                 if (el && typeof el.value !== 'undefined') {
                     el.value = '';
                 }
@@ -4145,7 +4135,7 @@ function cpAction(el, action, formData)
 }
 mtt.cpAction = cpAction;
 
-function startChunkedUpload(el, file, purpose, success)
+function startChunkedUpload(el, file, purpose, action, success)
 {
     const progressSelector = el && el.dataset ? el.dataset.uploadProgress : '';
     const cancelSelector = el && el.dataset ? el.dataset.uploadCancel : '';
@@ -4159,8 +4149,8 @@ function startChunkedUpload(el, file, purpose, success)
         cancelEl = document.querySelector(cancelSelector);
     }
 
-    const reset = function() {
-        if (el) {
+    const reset = function(progressOnly) {
+        if (!progressOnly && el) {
             if ('disabled' in el) {
                 el.disabled = false;
             }
@@ -4202,8 +4192,24 @@ function startChunkedUpload(el, file, purpose, success)
             }
         },
         onSuccess: function(json) {
-            reset();
-            success(json);
+            if (!json || !json.uploadId || !action) {
+                reset();
+                mttErrorAlert(mtt.lang.get('upload_failed'));
+                return;
+            }
+            reset(true);
+            // TODO: do not restrict to controlPanelAction() calls only
+            mtt.db.controlPanelAction(
+                action,
+                { uploadId: json.uploadId },
+                function(result) {
+                    reset();
+                    success(result);
+                },
+                function(xhr) {
+                    reset();
+                }
+            );
         },
         onError: function(message) {
             reset();
@@ -4250,7 +4256,7 @@ function mttUpload(options)
     const handle = { cancel: function() {} };
 
     if (!file || typeof file.size !== 'number' || file.size <= 0) {
-        uploadNotifyError(options, mtt.lang.get('upload_invalid_file'));
+        uploadNotifyError(options, 'Invalid file');
         return handle;
     }
 

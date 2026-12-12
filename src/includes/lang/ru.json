@@ -270,8 +270,6 @@
     "upload_in_progress": "Загрузка… %s",
     "upload_failed": "Ошибка загрузки",
     "upload_cancelled": "Загрузка отменена",
-    "upload_invalid_file": "Некорректный файл",
-    "upload_invalid_response": "Неожиданный ответ сервера",
     "denied": "Доступ запрещен",
     "listNotFound": "Список не найден",
     "taskNotFound": "Задача не найдена",

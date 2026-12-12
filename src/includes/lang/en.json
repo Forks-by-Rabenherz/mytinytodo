@@ -270,8 +270,6 @@
     "upload_in_progress": "Uploading… %s",
     "upload_failed": "Upload failed",
     "upload_cancelled": "Upload cancelled",
-    "upload_invalid_file": "Invalid file",
-    "upload_invalid_response": "Unexpected server response",
     "denied": "Access denied",
     "listNotFound": "List not found",
     "taskNotFound": "Task not found",

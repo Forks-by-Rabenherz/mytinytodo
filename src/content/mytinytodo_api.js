@@ -658,7 +658,7 @@ MytinytodoAjaxApi.prototype = {
 
     /* Control Panel */
 
-    controlPanelAction(action, params, callback)
+    controlPanelAction(action, params, callback, errorCallback)
     {
         const endpoint = mytinytodo.apiUrl + 'cp/' + action;
         if (params instanceof FormData) {
@@ -668,6 +668,7 @@ MytinytodoAjaxApi.prototype = {
                 contentType : false,
                 data: params,
                 processData: false,
+                mttErrorCallback: errorCallback,
                 success: callback
             });
         }
@@ -676,8 +677,9 @@ MytinytodoAjaxApi.prototype = {
                 url: endpoint,
                 method: 'POST',
                 contentType : 'application/json',
-                data: params ? params : {},
+                data: JSON.stringify(params ? params : {}),
                 dataType: 'json',
+                mttErrorCallback: errorCallback,
                 success: callback
             });
         }

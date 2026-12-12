@@ -7,12 +7,12 @@
 */
 
 require_once(MTTINC. 'class.upload.manager.php');
-require_once(MTTINC. 'class.backup.restorehandler.php');
 require_once(MTTINC. 'class.upload.types.php');
 
+use MTTUpload\BackupRestoreUploadPolicy;
 use MTTUpload\UploadContext;
 use MTTUpload\UploadException;
-use MTTUpload\UploadHandler;
+use MTTUpload\UploadPolicy;
 use MTTUpload\UploadManager;
 
 /**
@@ -46,14 +46,14 @@ class UploadsController extends ApiController
     }
 
     /**
-     * Upload handlers are hardcoded for now. If extensions or more upload
+     * Upload policies are hardcoded for now. If extensions or more upload
      * scenarios need their own purpose, we will create a registry or a similar
      * registration mechanism instead of extending this match.
      */
-    protected function createUploadHandler(string $purpose): ?UploadHandler
+    protected function createUploadPolicy(string $purpose): ?UploadPolicy
     {
         return match ($purpose) {
-            'backup.restore' => new \MTTBackup\BackupRestoreUploadHandler(),
+            'backup.restore' => new BackupRestoreUploadPolicy(),
             default => null,
         };
     }
@@ -68,15 +68,15 @@ class UploadsController extends ApiController
         $size = (int)($data['size'] ?? 0);
         $extra = (isset($data['extra']) && is_array($data['extra'])) ? $data['extra'] : [];
 
-        $handler = $this->createUploadHandler($purpose);
-        if ($handler === null) {
-            $this->fail('Unknown upload purpose', 'unknown_upload_purpose', 400);
+        $policy = $this->createUploadPolicy($purpose);
+        if ($policy === null) {
+            $this->fail('Unknown upload purpose', 400);
             return;
         }
 
         $uploadContext = $this->uploadContext();
         try {
-            $handler->authorize($uploadContext, $data);
+            $policy->authorize($uploadContext, $data);
         }
         catch (UploadException $e) {
             $this->failUploadException($e);
@@ -84,11 +84,11 @@ class UploadsController extends ApiController
         }
 
         if ($size <= 0) {
-            $this->fail('Invalid upload size', 'invalid_size', 400);
+            $this->fail('Invalid upload size', 400);
             return;
         }
         if ($size > UploadManager::MAX_UPLOAD_SIZE) {
-            $this->fail('File is too large', 'size_too_large', 413);
+            $this->fail('File is too large', 413);
             return;
         }
 
@@ -100,7 +100,7 @@ class UploadsController extends ApiController
         }
 
         try {
-            $handler->validate($session);
+            $policy->validate($session);
         }
         catch (UploadException $e) {
             $manager->abort($session->id);
@@ -129,7 +129,7 @@ class UploadsController extends ApiController
             return;
         }
         if ($session->userId !== ($this->context->viewerUserId() ?? 0)) {
-            $this->fail('Access denied', 'access_denied', 403);
+            $this->fail('Access denied', 403);
             return;
         }
 
@@ -172,48 +172,41 @@ class UploadsController extends ApiController
             return;
         }
         if ($session->userId !== ($this->context->viewerUserId() ?? 0)) {
-            $this->fail('Access denied', 'access_denied', 403);
+            $this->fail('Access denied', 403);
             return;
         }
 
-        $handler = $this->createUploadHandler($session->purpose);
-        if ($handler === null) {
-            $manager->abort($uploadId);
-            $this->fail('Unknown upload purpose', 'unknown_upload_purpose', 400);
+        $policy = $this->createUploadPolicy($session->purpose);
+        if ($policy === null) {
+            $this->fail('Unknown upload purpose', 400);
             return;
         }
 
-        $result = null;
         try {
-            try {
-                $handler->authorize($this->uploadContext(), $session->extra);
-                $handler->validate($session);
-            }
-            catch (UploadException $e) {
-                $this->failUploadException($e);
-                return;
-            }
-
-            $filePath = $manager->assemble($uploadId);
-            if ($filePath === null) {
-                $this->failManager($manager);
-                return;
-            }
-            $result = $handler->handle($filePath, $session);
+            $policy->authorize($this->uploadContext(), $session->extra);
+            $policy->validate($session);
         }
-        finally {
-            $manager->abort($uploadId);
-        }
-
-        if ($result === null) {
+        catch (UploadException $e) {
+            $this->failUploadException($e);
             return;
         }
+
+        if ($manager->assemble($uploadId) === null) {
+            $this->failManager($manager);
+            return;
+        }
+        if ($manager->getAssembledPath($uploadId) === null) {
+            $this->failManager($manager);
+            return;
+        }
+
         $this->response->data = [
-            'ok' => $result->ok,
-            'error' => $result->error,
-            'msg' => $result->msg,
-            'redirect' => $result->redirect,
-            'data' => $result->data,
+            'ok' => true,
+            'uploadId' => $session->id,
+            'purpose' => $session->purpose,
+            'name' => $session->originalName,
+            'size' => $session->size,
+            'ready' => true,
         ];
     }
 
@@ -228,7 +221,7 @@ class UploadsController extends ApiController
             return;
         }
         if ($session->userId !== ($this->context->viewerUserId() ?? 0)) {
-            $this->fail('Access denied', 'access_denied', 403);
+            $this->fail('Access denied', 403);
             return;
         }
 
@@ -254,26 +247,25 @@ class UploadsController extends ApiController
         );
     }
 
-    private function fail(string $message, string $code, int $status): void
+    private function fail(string $message, int $status): void
     {
         $this->response->code = $status;
         $this->response->data = [
             'ok' => false,
             'error' => $message,
-            'code' => $code,
         ];
     }
 
     private function failUploadException(UploadException $e): void
     {
-        $this->fail($e->getMessage(), $e->errorCode, $e->httpStatus);
+        $this->fail($e->getMessage(), $e->httpStatus);
     }
 
     private function failUploadError(int $error): void
     {
         $name = self::UPLOAD_ERROR_NAMES[$error] ?? (string)$error;
         $status = self::UPLOAD_ERROR_STATUS[$error] ?? 400;
-        $this->fail(__('upload_error', false, $name), $name, $status);
+        $this->fail(__('upload_error', false, $name), $status);
     }
 
     private function failManager(UploadManager $manager): void
@@ -287,9 +279,10 @@ class UploadsController extends ApiController
             'invalid_chunk_index', 'chunk_not_readable', 'chunk_missing', 'size_mismatch' => 400,
             'upload_dir_failed', 'upload_dir_unwritable', 'session_dir_failed',
             'meta_read_failed', 'meta_invalid', 'meta_encode_failed', 'meta_write_failed',
-            'chunk_save_failed', 'assemble_failed', 'cleanup_failed' => 500,
+            'chunk_save_failed', 'assemble_failed', 'assembled_not_found',
+            'assembled_size_mismatch', 'cleanup_failed' => 500,
             default => 400,
         };
-        $this->fail($message, $code, $status);
+        $this->fail($message, $status);
     }
 }
