@@ -4143,6 +4143,7 @@ function cpAction(el, action, formData)
     }
     mtt.db.controlPanelAction(action, formData, success);
 }
+mtt.cpAction = cpAction;
 
 function startChunkedUpload(el, file, purpose, success)
 {
@@ -4197,8 +4198,7 @@ function startChunkedUpload(el, file, purpose, success)
         data: {},
         onProgress: function(percent) {
             if (progressEl) {
-                progressEl.textContent = mtt.lang.get('upload_in_progress')
-                    .replace('%s', percent + '%');
+                progressEl.textContent = mtt.lang.get('upload_in_progress').replace('%s', percent + '%');
             }
         },
         onSuccess: function(json) {
@@ -4216,6 +4216,33 @@ function startChunkedUpload(el, file, purpose, success)
     });
 }
 
+
+/**
+ * Uploads a file through the generic chunked upload API.
+ *
+ * Options:
+ *   purpose           {string}   upload handler purpose, e.g. "backup.restore"
+ *   file              {File}     file to upload
+ *   data              {Object}   extra metadata for the upload start request
+ *   maxSingleSize     {number}   optional threshold; if the file fits and
+ *                                options.direct is a function, direct mode is used
+ *   forceChunked      {boolean}  always use the chunked upload path
+ *   direct            {Function} optional non-chunked upload callback
+ *   uploadChunkRetries, uploadChunkRetryDelay, uploadChunkSize
+ *                     {number}   optional per-upload overrides
+ *   onProgress        {Function} (percent, loaded, total)
+ *   onSuccess         {Function} (json)
+ *   onError           {Function} (message, json)
+ *   onCancel          {Function} ()
+ *
+ * The returned handle can be used to cancel an upload in progress:
+ *
+ *   const upload = mttUpload({...});
+ *   upload.cancel();
+ *
+ * @param {Object} options upload options
+ * @returns {{cancel: Function}} upload handle
+ */
 function mttUpload(options)
 {
     options = options || {};
@@ -4223,16 +4250,13 @@ function mttUpload(options)
     const handle = { cancel: function() {} };
 
     if (!file || typeof file.size !== 'number' || file.size <= 0) {
-        notifyError(options, mtt.lang.get('upload_invalid_file'));
+        uploadNotifyError(options, mtt.lang.get('upload_invalid_file'));
         return handle;
     }
 
-    const maxSingleSize = (typeof options.maxSingleSize === 'number')
-        ? options.maxSingleSize
-        : mtt.options.maxUploadSize;
+    const maxSingleSize = (typeof options.maxSingleSize === 'number') ? options.maxSingleSize : mtt.options.maxUploadSize;
 
-    if (!options.forceChunked && maxSingleSize > 0 && file.size <= maxSingleSize
-        && typeof options.direct === 'function') {
+    if (!options.forceChunked && maxSingleSize > 0 && file.size <= maxSingleSize && typeof options.direct === 'function') {
         options.direct(options);
         return handle;
     }
@@ -4244,30 +4268,27 @@ function mttUpload(options)
     let chunkSize = 0;
     let totalChunks = 0;
 
-    handle.cancel = cancel;
-    start();
+    handle.cancel = uploadCancel;
+    uploadStart();
     return handle;
 
-    function start()
+    function uploadStart()
     {
-        xhr = requestJson('POST', mtt.apiUrl + 'uploads', {
+        xhr = uploadRequestJson('POST', mtt.apiUrl + 'uploads', {
             purpose: options.purpose,
             name: file.name || 'file',
             size: file.size,
             extra: options.data || {}
         }, function(json) {
             if (!json || !json.ok) {
-                fail(json && json.error ? json.error : mtt.lang.get('upload_failed'), json);
+                uploadFail(json && json.error ? json.error : mtt.lang.get('upload_failed'), json);
                 return;
             }
             uploadId = json.uploadId;
-            chunkSize = parseInt(json.chunkSize, 10)
-                || parseInt(mtt.options.uploadChunkSize, 10)
-                || 500000;
-            totalChunks = parseInt(json.totalChunks, 10)
-                || Math.ceil(file.size / chunkSize);
+            chunkSize = parseInt(json.chunkSize, 10) || parseInt(mtt.options.uploadChunkSize, 10) || 500000;
+            totalChunks = parseInt(json.totalChunks, 10) || Math.ceil(file.size / chunkSize);
             uploadChunk(0, 0, 0);
-        }, failRequest);
+        }, uploadFailRequest);
     }
 
     function uploadChunk(index, loadedBefore, attempt)
@@ -4297,7 +4318,7 @@ function mttUpload(options)
                 if (request.upload) {
                     request.upload.addEventListener('progress', function(event) {
                         if (event.lengthComputable && !cancelled && !finished) {
-                            reportProgress(loadedBefore + event.loaded);
+                            uploadReportProgress(loadedBefore + event.loaded);
                         }
                     });
                 }
@@ -4308,12 +4329,12 @@ function mttUpload(options)
                     return;
                 }
                 if (!json || !json.ok) {
-                    fail(json && json.error ? json.error : mtt.lang.get('upload_failed'), json);
+                    uploadFail(json && json.error ? json.error : mtt.lang.get('upload_failed'), json);
                     return;
                 }
                 const next = index + 1;
                 if (next >= totalChunks) {
-                    complete();
+                    uploadComplete();
                     return;
                 }
                 uploadChunk(next, endByte, 0);
@@ -4323,21 +4344,21 @@ function mttUpload(options)
                     return;
                 }
                 const retries = parseInt(options.uploadChunkRetries ?? mtt.options.uploadChunkRetries, 10) || 0;
-                if (attempt < retries && shouldRetry(request)) {
+                if (attempt < retries && uploadShouldRetry(request)) {
                     const delay = parseInt(options.uploadChunkRetryDelay ?? mtt.options.uploadChunkRetryDelay, 10) || 0;
                     window.setTimeout(function() {
                         uploadChunk(index, loadedBefore, attempt + 1);
                     }, delay);
                     return;
                 }
-                failRequest(errorInfo(request));
+                uploadFailRequest(uploadErrorInfo(request));
             }
         });
     }
 
-    function complete()
+    function uploadComplete()
     {
-        xhr = requestJson(
+        xhr = uploadRequestJson(
             'POST',
             mtt.apiUrl + 'uploads/' + encodeURIComponent(uploadId) + '/complete',
             {},
@@ -4346,21 +4367,21 @@ function mttUpload(options)
                     return;
                 }
                 if (!json || !json.ok) {
-                    fail(json && json.error ? json.error : mtt.lang.get('upload_failed'), json);
+                    uploadFail(json && json.error ? json.error : mtt.lang.get('upload_failed'), json);
                     return;
                 }
-                reportProgress(file.size);
+                uploadReportProgress(file.size);
                 finished = true;
                 uploadId = null;
                 if (options.onSuccess) {
                     options.onSuccess(json);
                 }
             },
-            failRequest
+            uploadFailRequest
         );
     }
 
-    function cancel()
+    function uploadCancel()
     {
         if (cancelled || finished) {
             return;
@@ -4370,35 +4391,35 @@ function mttUpload(options)
             xhr.abort();
             xhr = null;
         }
-        abortSession();
+        uploadAbortSession();
         if (options.onCancel) {
             options.onCancel();
         }
     }
 
-    function failRequest(info)
+    function uploadFailRequest(info)
     {
-        fail(info.message, info.json);
+        uploadFail(info.message, info.json);
     }
 
-    function fail(message, json)
+    function uploadFail(message, json)
     {
         if (cancelled || finished) {
             return;
         }
         finished = true;
-        abortSession();
-        notifyError(options, message, json);
+        uploadAbortSession();
+        uploadNotifyError(options, message, json);
     }
 
-    function abortSession()
+    function uploadAbortSession()
     {
         if (!uploadId) {
             return;
         }
         const id = uploadId;
         uploadId = null;
-        requestJson(
+        uploadRequestJson(
             'DELETE',
             mtt.apiUrl + 'uploads/' + encodeURIComponent(id),
             null,
@@ -4407,7 +4428,7 @@ function mttUpload(options)
         );
     }
 
-    function reportProgress(loaded)
+    function uploadReportProgress(loaded)
     {
         const total = file.size;
         const value = Math.max(0, Math.min(total, loaded));
@@ -4417,7 +4438,7 @@ function mttUpload(options)
         }
     }
 
-    function requestJson(method, url, data, onSuccess, onError)
+    function uploadRequestJson(method, url, data, onSuccess, onError)
     {
         const requestOptions = {
             url: url,
@@ -4427,7 +4448,7 @@ function mttUpload(options)
             headers: { 'MTT-Token': mtt.options.token },
             success: onSuccess,
             error: function(request) {
-                onError(errorInfo(request));
+                onError(uploadErrorInfo(request));
             }
         };
         if (data !== null) {
@@ -4437,7 +4458,7 @@ function mttUpload(options)
         return $.ajax(requestOptions);
     }
 
-    function errorInfo(request)
+    function uploadErrorInfo(request)
     {
         const json = request.responseJSON || null;
         if (json && json.error) {
@@ -4455,7 +4476,7 @@ function mttUpload(options)
         };
     }
 
-    function shouldRetry(request)
+    function uploadShouldRetry(request)
     {
         return request.status === 0
             || request.status === 408
@@ -4463,14 +4484,13 @@ function mttUpload(options)
             || request.status >= 500;
     }
 
-    function notifyError(requestOptions, message, json)
+    function uploadNotifyError(requestOptions, message, json)
     {
         if (requestOptions && typeof requestOptions.onError === 'function') {
             requestOptions.onError(message, json || null);
         }
     }
 }
-mtt.cpAction = cpAction;
 
 
 /*
