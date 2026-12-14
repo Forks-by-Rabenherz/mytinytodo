@@ -41,7 +41,7 @@ jobs:
         with:
           images: ${{ env.DOCKER_REGISTRY }}/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}
           tags: |
-            type=raw,value=nightly
+            type=raw,value=latest
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v7
