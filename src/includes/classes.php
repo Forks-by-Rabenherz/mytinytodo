@@ -124,7 +124,11 @@ class ApiRequest
     }
 
     function decodeJsonBody() {
-        $this->jsonBody = json_decode( file_get_contents('php://input'), true, 10, JSON_INVALID_UTF8_SUBSTITUTE|JSON_THROW_ON_ERROR );
+        $rawBody = file_get_contents('php://input');
+        $this->jsonBody = json_decode( $rawBody, true, 10, JSON_INVALID_UTF8_SUBSTITUTE );
+        if (is_string($rawBody) && $rawBody !== '' && JSON_ERROR_NONE !== json_last_error()) {
+            error_log('Failed to decode JSON body: '. json_last_error_msg());
+        }
         if (!is_array($this->jsonBody)) {
             $this->jsonBody = [];
         }
