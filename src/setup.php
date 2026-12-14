@@ -506,6 +506,9 @@ EOD;
 
 function tryToSaveDbConfig()
 {
+    if (getenv('MTT_SETUP_USE_REWRITE') == '1') {
+        SetupDbConfig::set('use_rewrite', true);
+    }
     if (!file_exists(MTTPATH.'config.php')) {
         @touch(MTTPATH.'config.php');
     }

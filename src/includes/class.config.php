@@ -256,7 +256,10 @@ class SetupDbConfig
         'db.name'     => array('default'=>'mytinytodo', 'type'=>'s'),
 
         # Prefix for table names
-        'db.prefix'   => array('default'=>'', 'type'=>'s')
+        'db.prefix'   => array('default'=>'', 'type'=>'s'),
+
+        # Pretty URLs
+        'use_rewrite' => array('default'=>0, 'type'=>'i')
     );
 
     /** @var mixed[] */
@@ -303,15 +306,19 @@ class SetupDbConfig
         $a[] = self::prepareDbDefine("MTT_DB_NAME", self::get('db.name'));
         $a[] = self::prepareDbDefine("MTT_DB_PREFIX", self::get('db.prefix'));
         $a[] = self::prepareDbDefine("MTT_DB_DRIVER", self::get('db.driver'));
+        $a[] = self::prepareDbDefine("MTT_USE_REWRITE", (bool) self::get('use_rewrite'));
         $salt = defined('MTT_SALT') ? MTT_SALT : randomString2(64);
         $a[] = self::prepareDbDefine("MTT_SALT", $salt) . "\n";
         return implode("\n", $a);
     }
 
-    private static function prepareDbDefine(string $key, string $value): string
+    private static function prepareDbDefine(string $key, string|bool $value): string
     {
         if (!preg_match("/^[a-zA-Z0-9_]+$/", $key)) {
             throw new Exception("Unexpected constant name: ". $key);
+        }
+        if (is_bool($value)) {
+            return "define('$key', ". ($value ? 'true' : 'false') .");";
         }
         if (preg_match('~\R~', $value)) { # newlines
             throw new Exception("Unexpected constant value: ". $value);
