@@ -48,8 +48,6 @@ $csrfToken = htmlspecialchars($csrfToken);
 
 $mttVersion = htmlspecialchars(MTTVersion::VERSION);
 
-printHeader($mttVersion);
-
 
 $configExists = file_exists(MTTPATH. 'config.php');
 if ($configExists)
@@ -57,8 +55,8 @@ if ($configExists)
     require_once(MTTPATH. 'config.php');
     $db = testConnect($error);
     if (!$db) {
-        exitMessage( "Database connection config file seems to be incorrect. You can remove config.php or edit it manually and then reload setup.<br><br>".
-                     "<b>Error:</b> ". htmlspecialchars($error) );
+        exitError( "Database connection config file seems to be incorrect. You can remove config.php or edit it manually and then reload setup.<br><br>".
+                   "<b>Error:</b> ". htmlspecialchars($error) );
     }
     // Config file v1.7 already exists and set up correctly
     $dbtype = MTT_DB_TYPE;
@@ -77,7 +75,7 @@ if ($configExists)
     }
     else if (version_compare($ver, '1.7') < 0) {
         // Old or previously failed while install
-        exitMessage(htmlspecialchars("Can not update. Unsupported database version ($ver)."));
+        exitError(htmlspecialchars("Can not update. Unsupported database version ($ver)."));
     }
     else {
         // 1.7, 1.8
@@ -93,7 +91,7 @@ if ($configExists)
         askPasswordV18($csrfToken);
     }
     else if ( !Config::$noDatabase && !is_logged() ) {
-        die("Access denied!<br> Disable password protection or Log in.");
+        exitError("Access denied!<br> Disable password protection or Log in.");
     }
 }
 
@@ -172,7 +170,7 @@ if ($ver == '')
         # Save configuration
         $dbtype = $_POST['db_type'] ?? '';
         if (!in_array($dbtype, ['sqlite', 'mysql', 'postgres'])) {
-            exitMessage("Unknown database type $dbtype");
+            exitError("Unknown database type ". htmlspecialchars($dbtype));
         }
         SetupDbConfig::set('db.type', $dbtype);
         if ($dbtype == 'mysql' || $dbtype == 'postgres') {
@@ -185,7 +183,7 @@ if ($ver == '')
         SetupDbConfig::defineDbConstants();
         $db = testConnect($error);
         if (!$db) {
-            exitMessage("Database connection error: ". htmlspecialchars($error));
+            exitError("Database connection error: ". htmlspecialchars($error));
         }
         if (defined('MTT_DB_DRIVER')) {
             SetupDbConfig::set('db.driver', MTT_DB_DRIVER);
@@ -213,7 +211,7 @@ if ($ver == '')
             array(1, generateUUID(), 'Todo', time(), 1, 103) );
     }
     else {
-        exitMessage("Unknown action");
+        exitError("Unknown action");
     }
 }
 elseif ($ver == $lastVer)
@@ -223,7 +221,7 @@ elseif ($ver == $lastVer)
 else
 {
     if (!in_array($ver, array('1.8', '1.7'))) {
-        exitMessage(htmlspecialchars("Can not update. Unsupported database version ($ver)."));
+        exitError(htmlspecialchars("Can not update. Unsupported database version ($ver)."));
     }
 
     if (!isset($_POST['update'])) {
@@ -247,10 +245,9 @@ else
 }
 
 $doneTitle = ($ver == '') ? 'myTinyTodo installation complete' : "Database update to v$lastVer complete";
-echo "<p>". htmlspecialchars($doneTitle). "</p>".
+exitMessage("<p>". htmlspecialchars($doneTitle). "</p>".
      "<div class='setup-warning'><b>Attention!</b> Delete this file for security reasons.</div>".
-     "<p>Go to <a href='". htmlspecialchars(url_dir(getRequestUri())). "'>homepage</a>.</p>";
-printFooter();
+     "<p>Go to <a href='". htmlspecialchars(url_dir(getRequestUri())). "'>homepage</a>.</p>");
 
 
 function setupToken()
@@ -274,7 +271,7 @@ function checkSetupToken()
 {
     $token = $_POST['stoken'] ?? '';
     if ( $token == '' || $token != setupToken() ) {
-        die("Access denied! No token provided.");
+        exitError("Access denied! No token provided.");
     }
 }
 
@@ -398,9 +395,26 @@ function createAllTables(AbstractDatabase $db, string $dbtype): void
 
 function exitMessage(string $s)
 {
+    global $mttVersion;
+    printHeaderOnce($mttVersion);
     echo $s;
     printFooter();
     exit;
+}
+
+function exitError(string $s)
+{
+    exitMessage("<div class='setup-error'>". $s ."</div>");
+}
+
+function printHeaderOnce(string $mttVersion): void
+{
+    static $printed = false;
+    if ($printed) {
+        return;
+    }
+    $printed = true;
+    printHeader($mttVersion);
 }
 
 function printHeader(string $mttVersion): void
@@ -434,11 +448,23 @@ function printHeader(string $mttVersion): void
         border: 1px solid var(--color-flash-error-bg);
         border-radius: 5px;
     }
+    .mtt-setup .setup-error {
+        padding: 1rem;
+        margin-bottom: 1rem;
+        border: 1px solid var(--color-flash-error-bg);
+        border-left-width: 4px;
+        border-radius: 5px;
+        background-color: #fff4f4;
+    }
+    .mtt-setup .setup-error pre {
+        margin: 0.5rem 0 0;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
     .mtt-setup textarea.setup-config {
         width: 100%;
         min-height: 300px;
         box-sizing: border-box;
-        font-family: ui-monospace, Consolas, "SF Mono", Menlo, "Liberation Mono", monospace;
         font-size: 0.85rem;
     }
   </style>
@@ -469,9 +495,9 @@ function tryToSaveDbConfig()
         @touch(MTTPATH.'config.php');
     }
     if (!is_writable(MTTPATH.'config.php')) {
-        exitMessage("<p>Database connection config file ('config.php') is not writable. ".
-            "You need to edit it manually, set contents to this and run setup once more.</p>\n".
-            "<textarea id='contents' class='form-input setup-config'>\n".
+        exitMessage("<div class='setup-error'>Database connection config file ('config.php') is not writable. ".
+            "You need to edit it manually, set contents to this and run setup once more.</div>\n".
+            "<textarea id='contents' class='form-input setup-config monospace'>\n".
             htmlspecialchars(SetupDbConfig::dbConfigAsFileContents()).
             "</textarea>\n".
             "<script type='text/javascript'>document.getElementById('contents').select();</script>"
@@ -605,13 +631,19 @@ function testConnect(string &$error): ?AbstractDatabase
 
 function debugExceptionHandler(Throwable $e)
 {
-    echo '<br><b>Error ('. htmlspecialchars(get_class($e)) .'):</b> \''. htmlspecialchars($e->getMessage()) .'\' in <i>'. htmlspecialchars($e->getFile() .':'. $e->getLine()). '</i>'.
-        "\n<pre>". htmlspecialchars($e->getTraceAsString()) . "</pre>\n";
+    if (defined('MTTPATH') && class_exists('MTTVersion')) {
+        printHeaderOnce(htmlspecialchars(MTTVersion::VERSION));
+    }
+    echo '<div class="setup-error"><b>Error ('. htmlspecialchars(get_class($e)) .'):</b> \''. htmlspecialchars($e->getMessage()) .'\' in <i>'. htmlspecialchars($e->getFile() .':'. $e->getLine()). '</i>'.
+        "\n<pre>". htmlspecialchars($e->getTraceAsString()) . "</pre></div>\n";
     exit;
 }
 
 function myExceptionHandler(Throwable $e)
 {
+    if (defined('MTTPATH') && class_exists('MTTVersion')) {
+        printHeaderOnce(htmlspecialchars(MTTVersion::VERSION));
+    }
     $called = '';
     foreach ($e->getTrace() as $a) {
         if ($a['file'] == __FILE__) {
@@ -619,7 +651,7 @@ function myExceptionHandler(Throwable $e)
             break;
         }
     }
-    echo '<br><b>Error:</b> \''. htmlspecialchars($e->getMessage()). '\''. $called ;
+    echo '<div class="setup-error"><b>Error:</b> \''. htmlspecialchars($e->getMessage()). '\''. $called .'</div>';
     exit;
 }
 
