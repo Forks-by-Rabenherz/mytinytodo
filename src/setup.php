@@ -48,15 +48,7 @@ $csrfToken = htmlspecialchars($csrfToken);
 
 $mttVersion = htmlspecialchars(MTTVersion::VERSION);
 
-echo <<<EOD
-<html>
-<head>
-  <meta name='robots' content='noindex,nofollow'>
-  <title>myTinyTodo Setup (v$mttVersion )</title>
-</head>
-<body>
-<h1>myTinyTodo Setup <span class=version>v$mttVersion</span></h1>
-EOD;
+printHeader($mttVersion);
 
 
 $configExists = file_exists(MTTPATH. 'config.php');
@@ -112,28 +104,66 @@ if ($ver == '')
     if ($install == '' && $db !== null)
     {
         # We already have settings file and need to create tables.
-        exitMessage("<form method=post>Click next to create tables in ". htmlspecialchars(databaseTypeName($db)). " database.<br><br>
+        exitMessage("<p>Click next to create tables in ". htmlspecialchars(databaseTypeName($db)). " database.</p>
+                    <form method=post>
                     <input type=hidden name=stoken value='$csrfToken'>
                     <input type=hidden name=install value=create>
-                    <input type=submit value=' Next '></form>");
+                    <div class='form-bottom-buttons'><button type='submit'>Next</button></div>
+                    </form>");
     }
     elseif ($install == '')
     {
         # Specify database type and connection settings to save.
         exitMessage("
-            <form method=post>Select database type to use:<br><br>
+            <form method=post>
+            <div class='mtt-settings-table'>
+            <div class='tr'>
+              <div class='th'>Database type</div>
+              <div class='td'>
+                <label class='setup-dbtype'><input type=radio name=db_type value=sqlite checked=checked
+                  onchange='toggleDbSettings()'> SQLite</label>
+                <label class='setup-dbtype'><input type=radio name=db_type value=mysql
+                  onchange='toggleDbSettings()'> MySQL</label>
+                <label class='setup-dbtype'><input type=radio name=db_type value=postgres
+                  onchange='toggleDbSettings()'> PostgreSQL</label>
+              </div>
+            </div>
+            <div id='dbsettings' style='display:none'>
+              <div class='tr'>
+                <div class='th'>Host</div>
+                <div class='td'><input name=db_host value=localhost class='in350'></div>
+              </div>
+              <div class='tr'>
+                <div class='th'>Database</div>
+                <div class='td'><input name=db_name value=mytinytodo class='in350'></div>
+              </div>
+              <div class='tr'>
+                <div class='th'>User</div>
+                <div class='td'><input name=db_user value=mtt class='in350'></div>
+              </div>
+              <div class='tr'>
+                <div class='th'>Password</div>
+                <div class='td'><input type=password name=db_password class='in350'></div>
+              </div>
+              <div class='tr'>
+                <div class='th'>Table prefix</div>
+                <div class='td'><input name=db_prefix value='mtt_' class='in350'></div>
+              </div>
+            </div>
+            <div class='tr form-bottom-buttons'>
+              <button type=submit>Next</button>
+            </div>
+            </div>
             <input type=hidden name=install value=config>
             <input type=hidden name=stoken value='$csrfToken'>
-            <label><input type=radio name=db_type value=sqlite checked=checked onclick=\"document.getElementById('dbsettings').style.display='none'\"> SQLite</label><br><br>
-            <label><input type=radio name=db_type value=mysql onclick=\"document.getElementById('dbsettings').style.display=''\"> MySQL</label><br><br>
-            <label><input type=radio name=db_type value=postgres onclick=\"document.getElementById('dbsettings').style.display=''\"> PostgreSQL</label><br>
-            <div id='dbsettings' style='display:none; margin-left:30px;'><br><table>
-            <tr><td>Host:</td><td><input name=db_host value=localhost></td></tr>
-            <tr><td>Database:</td><td><input name=db_name value=mytinytodo></td></tr>
-            <tr><td>User:</td><td><input name=db_user value=mtt></td></tr>
-            <tr><td>Password:</td><td><input type=password name=db_password></td></tr>
-            <tr><td>Table prefix:</td><td><input name=db_prefix value='mtt_'></td></tr>
-            </table></div><br><input type=submit value=' Next '></form>
+            </form>
+            <script type='text/javascript'>
+            function toggleDbSettings() {
+                var dbsettings = document.getElementById('dbsettings');
+                var checked = document.querySelector('input[name=db_type]:checked');
+                dbsettings.style.display = (checked && checked.value === 'sqlite') ? 'none' : '';
+            }
+            </script>
         ");
     }
     elseif ($install == 'config')
@@ -161,10 +191,12 @@ if ($ver == '')
             SetupDbConfig::set('db.driver', MTT_DB_DRIVER);
         }
         tryToSaveDBConfig();
-        exitMessage("<form method=post> This will create myTinyTodo database <br><br>
+        exitMessage("<p>We are ready to create tables in the database.</p>
+                <form method=post>
                 <input type=hidden name=install value=create>
                 <input type=hidden name=stoken value='$csrfToken'>
-                <input type=submit value=' Install '></form>");
+                <div class='form-bottom-buttons'><button type='submit'>Install</button></div>
+                </form>");
     }
     elseif ($install == 'create')
     {
@@ -195,11 +227,11 @@ else
     }
 
     if (!isset($_POST['update'])) {
-        exitMessage(htmlspecialchars("Update database v$ver to v$lastVer"). "<br><br>
+        exitMessage("<p>". htmlspecialchars("Update database v$ver to v$lastVer"). "</p>
             <form name=frm method=post>
             <input type=hidden name=update value=1>
             <input type=hidden name=stoken value='$csrfToken'>
-            <input type=submit value=' Update '>
+            <div class='form-bottom-buttons'><button type='submit'>Update</button></div>
             </form>");
     }
 
@@ -214,7 +246,10 @@ else
     }
 }
 
-echo "Done<br><br> <b>Attention!</b> Delete this file for security reasons. <br><br> Go to <a href='". htmlspecialchars(url_dir(getRequestUri())). "'>homepage</a>.";
+$doneTitle = ($ver == '') ? 'myTinyTodo installation complete' : "Database update to v$lastVer complete";
+echo "<p>". htmlspecialchars($doneTitle). "</p>".
+     "<div class='setup-warning'><b>Attention!</b> Delete this file for security reasons.</div>".
+     "<p>Go to <a href='". htmlspecialchars(url_dir(getRequestUri())). "'>homepage</a>.</p>";
 printFooter();
 
 
@@ -262,9 +297,19 @@ function askPasswordV18(string $csrfToken)
     }
 
     if ( !isset($_POST['configpassword']) || !isPasswordEqualsToHash($_POST['configpassword'], $passhash) ) {
-        exitMessage("Enter current password to continue.
-            <form method=post><input type=hidden name=stoken value='$csrfToken'>
-            <input type=password name=configpassword> <input type=submit value=' Continue '></form>");
+        exitMessage("<p>Enter current password to continue.</p>
+            <form method=post>
+            <div class='mtt-settings-table'>
+            <div class='tr'>
+              <div class='th'>Password</div>
+              <div class='td'><input type=password name=configpassword class='in350'></div>
+            </div>
+            <div class='tr form-bottom-buttons'>
+              <button type='submit'>Continue</button>
+            </div>
+            </div>
+            <input type=hidden name=stoken value='$csrfToken'>
+            </form>");
     }
     $token = generateTokenV18(['password'=>$passhash]);
 
@@ -358,9 +403,64 @@ function exitMessage(string $s)
     exit;
 }
 
+function printHeader(string $mttVersion): void
+{
+    header('Content-Type: text/html; charset=utf-8');
+
+    $cssVer = @filemtime(MTTPATH. 'content/theme/style.css') ?: '';
+
+    echo <<<EOD
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <title>myTinyTodo Setup (v$mttVersion)</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="content/theme/images/icon-192.png">
+  <link rel="stylesheet" type="text/css" href="content/theme/style.css?v=$cssVer" media="all">
+  <style>
+    .mtt-setup { max-width: 600px; margin: 0 auto; }
+    .mtt-setup #topblock { margin-bottom: 2rem; }
+    .mtt-setup h2 { font-size: 1.1rem; font-weight: 600; margin: 1rem 0; }
+    .mtt-setup p { margin: 0 0 1rem; }
+    .mtt-setup form { display: block; }
+    .mtt-setup .setup-version { font-size: 0.9rem; font-weight: normal; color: var(--color-text-reduced2); }
+    .mtt-setup .setup-dbtype { display: block; padding: 3px 0; cursor: pointer; }
+    .mtt-setup .setup-dbtype input { margin: 0 6px 0 0; }
+    .mtt-setup .setup-warning {
+        padding: 1rem;
+        margin-bottom: 1rem;
+        border: 1px solid var(--color-flash-error-bg);
+        border-radius: 5px;
+    }
+    .mtt-setup textarea.setup-config {
+        width: 100%;
+        min-height: 300px;
+        box-sizing: border-box;
+        font-family: ui-monospace, Consolas, "SF Mono", Menlo, "Liberation Mono", monospace;
+        font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+<div id="mtt">
+<div class="mtt-setup">
+<div id="topblock">
+  <a class="logo" href="./"></a>
+  <div id="mtt_title">myTinyTodo Setup <span class="setup-version">v$mttVersion</span></div>
+</div>
+EOD;
+}
+
 function printFooter()
 {
-    echo "</body></html>";
+    echo <<<EOD
+</div><!-- end of .mtt-setup -->
+</div><!-- end of #mtt -->
+</body>
+</html>
+EOD;
 }
 
 function tryToSaveDbConfig()
@@ -369,8 +469,9 @@ function tryToSaveDbConfig()
         @touch(MTTPATH.'config.php');
     }
     if (!is_writable(MTTPATH.'config.php')) {
-        exitMessage("Database connection config file ('config.php') is not writable. You need to edit it manually, set contents to this and run setup once more. <br><br> \n".
-            "<textarea id='contents' style='width:90%; min-height:300px;'>\n".
+        exitMessage("<p>Database connection config file ('config.php') is not writable. ".
+            "You need to edit it manually, set contents to this and run setup once more.</p>\n".
+            "<textarea id='contents' class='form-input setup-config'>\n".
             htmlspecialchars(SetupDbConfig::dbConfigAsFileContents()).
             "</textarea>\n".
             "<script type='text/javascript'>document.getElementById('contents').select();</script>"
