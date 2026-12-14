@@ -1,0 +1,135 @@
+# --- Stage 1: composer deps ---
+FROM composer:latest AS deps
+
+WORKDIR /build
+COPY composer.json composer.lock ./
+RUN mkdir -p src/includes
+# PHP 8.6 no longer bundles mbstring; so skip the platform check here if composer image has no mbstring.
+RUN composer install --no-dev --optimize-autoloader --no-interaction --no-progress \
+    --ignore-platform-req=ext-mbstring
+
+
+# --- Final image ---
+FROM dunglas/frankenphp:1-php8.6-alpine
+
+RUN install-php-extensions pdo_mysql pdo_pgsql intl mbstring \
+    && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+
+WORKDIR /mtt
+COPY src/ ./
+COPY --from=deps /build/src/includes/vendor includes/vendor
+
+RUN touch content/theme/custom.css \
+    && chown -R www-data:www-data /mtt \
+    && chmod -R 755 /mtt \
+    && find /mtt -type f -exec chmod 644 {} + \
+    && rm -f mtt-emergency.php
+
+RUN cat <<'CADDY' > /etc/frankenphp/Caddyfile
+{
+    skip_install_trust
+    # only used when MTT_DOMAIN is set; the staging URL can be passed via ACME_CA
+    acme_ca {$ACME_CA:https://acme-v02.api.letsencrypt.org/directory}
+}
+
+# With MTT_DOMAIN the address is the domain; without it the default is ":80" (HTTP only).
+# For *.local/*.localhost/*.internal/*.home.arpa names, Caddy issues its own certificate.
+{$MTT_DOMAIN::80} {
+    root * /mtt
+    encode zstd br gzip
+
+    # return 404 for sensitive directories, dotfiles and the worker entry point
+    @blocked {
+        path /db /db/*
+        path /includes /includes/*
+        path /ext /ext/*
+        path /.ht* /*/.ht*
+        path /worker.php
+        path /mtt-cmd.php
+    }
+
+    # print the same as page_404()
+    handle @blocked {
+        header Content-Type "text/html; charset=UTF-8"
+        respond "<h1>Page Not Found</h1>" 404
+    }
+
+    # php_server also serves static files and falls back to index.php for pretty URLs
+    php_server
+}
+CADDY
+
+RUN cat <<'EOF' > /usr/local/bin/run-mtt.sh
+#!/bin/sh
+set -e
+
+if [ -d /mtt-data ]; then
+    [ ! -d /mtt-data/db ] && mv /mtt/db /mtt-data/ || true
+    [ -d /mtt/db ] && rm -rf /mtt/db
+    ln -sfn /mtt-data/db /mtt/db
+    ln -sfn /mtt-data/config.php /mtt/config.php
+    ln -sfn /mtt-data/custom.css /mtt/content/theme/custom.css
+fi
+
+# An empty MTT_DOMAIN= would make the site address empty;
+# unset it so the ":80" default in the Caddyfile is used instead.
+if [ -z "${MTT_DOMAIN:-}" ]; then
+    unset MTT_DOMAIN
+fi
+
+exec frankenphp run --config /etc/frankenphp/Caddyfile --adapter caddyfile
+EOF
+RUN chmod +x /usr/local/bin/run-mtt.sh
+
+ENV MTT_SETUP_USE_REWRITE=1
+
+# Port 443 is used only when MTT_DOMAIN is set (automatic HTTPS).
+EXPOSE 80
+EXPOSE 443
+EXPOSE 443/udp
+
+CMD ["/usr/local/bin/run-mtt.sh"]
+
+# =============================================================================
+# myTinyTodo — FrankenPHP
+#
+# Image:
+#   ghcr.io/maxpozdeev/mytinytodo-nightly
+#
+# The application is installed into /mtt and served by Caddy with FrankenPHP.
+# Pretty URLs are supported out of the box (setup.php writes MTT_USE_REWRITE=true).
+#
+# Data persistence
+#   Mount a volume to /mtt-data to keep the SQLite database (db/), config.php
+#   and content/theme/custom.css outside the container. On startup the entrypoint
+#   creates symlinks from /mtt to /mtt-data for these files.
+#
+# Quick start (plain HTTP on port 8080):
+#   docker run --rm --name mtt -p 8080:80 \
+#       -v mtt-data:/mtt-data \
+#       ghcr.io/maxpozdeev/mytinytodo-nightly
+#
+#   Then open http://localhost:8080/setup.php to configure the database.
+#
+# HTTPS with a domain (automatic certificate and HTTP -> HTTPS redirect):
+#   docker run -d --name mtt \
+#       -p 80:80 -p 443:443 -p 443:443/udp \
+#       -e MTT_DOMAIN=example.com \
+#       -v mtt-data:/mtt-data \
+#       -v mtt-caddy-data:/data \
+#       ghcr.io/maxpozdeev/mytinytodo-nightly
+#
+# Environment variables
+#   MTT_DOMAIN  Domain name for automatic HTTPS. If empty or not set, Caddy
+#               serves plain HTTP on port 80.
+#   ACME_CA     Optional ACME CA URL for certificates. For testing use the
+#               Let's Encrypt staging CA to avoid production rate limits:
+#               https://acme-staging-v02.api.letsencrypt.org/directory
+#
+# Notes
+#   - With MTT_DOMAIN set, Caddy issues certificates automatically. Persist the
+#     /data volume to keep issued certificates between container restarts.
+#   - Local/internal names (*.local, *.localhost, *.internal, *.home.arpa or
+#     private IPs) get a certificate from Caddy's internal CA instead of
+#     Let's Encrypt.
+# =============================================================================
