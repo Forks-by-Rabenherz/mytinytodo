@@ -111,41 +111,17 @@ if ($ver == '')
     }
     elseif ($install == '')
     {
-        # Specify database type and connection settings to save.
+        # Specify database type to use.
         exitMessage("
+            <p>Select database type to use.</p>
             <form method=post>
             <div class='mtt-settings-table'>
             <div class='tr'>
-              <div class='th'>Database type</div>
+              <div class='th'>Database</div>
               <div class='td'>
-                <label class='setup-dbtype'><input type=radio name=db_type value=sqlite checked=checked
-                  onchange='toggleDbSettings()'> SQLite</label>
-                <label class='setup-dbtype'><input type=radio name=db_type value=mysql
-                  onchange='toggleDbSettings()'> MySQL</label>
-                <label class='setup-dbtype'><input type=radio name=db_type value=postgres
-                  onchange='toggleDbSettings()'> PostgreSQL</label>
-              </div>
-            </div>
-            <div id='dbsettings' style='display:none'>
-              <div class='tr'>
-                <div class='th'>Host</div>
-                <div class='td'><input name=db_host value=localhost class='in350'></div>
-              </div>
-              <div class='tr'>
-                <div class='th'>Database</div>
-                <div class='td'><input name=db_name value=mytinytodo class='in350'></div>
-              </div>
-              <div class='tr'>
-                <div class='th'>User</div>
-                <div class='td'><input name=db_user value=mtt class='in350'></div>
-              </div>
-              <div class='tr'>
-                <div class='th'>Password</div>
-                <div class='td'><input type=password name=db_password class='in350'></div>
-              </div>
-              <div class='tr'>
-                <div class='th'>Table prefix</div>
-                <div class='td'><input name=db_prefix value='mtt_' class='in350'></div>
+                <label class='setup-dbtype'><input type=radio name=db_type value=sqlite checked=checked> SQLite</label>
+                <label class='setup-dbtype'><input type=radio name=db_type value=mysql> MySQL</label>
+                <label class='setup-dbtype'><input type=radio name=db_type value=postgres> PostgreSQL</label>
               </div>
             </div>
             <div class='tr form-bottom-buttons'>
@@ -155,13 +131,6 @@ if ($ver == '')
             <input type=hidden name=install value=config>
             <input type=hidden name=stoken value='$csrfToken'>
             </form>
-            <script type='text/javascript'>
-            function toggleDbSettings() {
-                var dbsettings = document.getElementById('dbsettings');
-                var checked = document.querySelector('input[name=db_type]:checked');
-                dbsettings.style.display = (checked && checked.value === 'sqlite') ? 'none' : '';
-            }
-            </script>
         ");
     }
     elseif ($install == 'config')
@@ -172,6 +141,45 @@ if ($ver == '')
         if (!in_array($dbtype, ['sqlite', 'mysql', 'postgres'])) {
             exitError("Unknown database type ". htmlspecialchars($dbtype));
         }
+
+        if ($dbtype != 'sqlite' && !array_key_exists('db_host', $_POST)) {
+            # Specify connection settings for the selected database type
+            $dbtypeName = htmlspecialchars($dbtype == 'mysql' ? 'MySQL' : 'PostgreSQL');
+            exitMessage("
+                <p>Specify connection settings for $dbtypeName database.</p>
+                <form method=post>
+                <div class='mtt-settings-table setup-conn'>
+                <div class='tr'>
+                  <div class='th'>Host</div>
+                  <div class='td'><input name=db_host value=localhost class='in350'></div>
+                </div>
+                <div class='tr'>
+                  <div class='th'>Database</div>
+                  <div class='td'><input name=db_name value=mytinytodo class='in350'></div>
+                </div>
+                <div class='tr'>
+                  <div class='th'>User</div>
+                  <div class='td'><input name=db_user value=mtt class='in350'></div>
+                </div>
+                <div class='tr'>
+                  <div class='th'>Password</div>
+                  <div class='td'><input type=password name=db_password class='in350'></div>
+                </div>
+                <div class='tr'>
+                  <div class='th'>Table prefix</div>
+                  <div class='td'><input name=db_prefix value='mtt_' class='in350'></div>
+                </div>
+                <div class='tr form-bottom-buttons'>
+                  <button type=submit>Next</button>
+                </div>
+                </div>
+                <input type=hidden name=install value=config>
+                <input type=hidden name=db_type value='$dbtype'>
+                <input type=hidden name=stoken value='$csrfToken'>
+                </form>
+            ");
+        }
+
         SetupDbConfig::set('db.type', $dbtype);
         if ($dbtype == 'mysql' || $dbtype == 'postgres') {
             SetupDbConfig::set('db.host', _post('db_host'));
@@ -216,7 +224,8 @@ if ($ver == '')
 }
 elseif ($ver == $lastVer)
 {
-    exitMessage("Installed version does not require database update.");
+    exitMessage("<p>Installed version does not require database update.</p>".
+        "<p>Go to <a href='". htmlspecialchars(url_dir(getRequestUri())). "'>homepage</a>.</p>");
 }
 else
 {
@@ -442,6 +451,12 @@ function printHeader(string $mttVersion): void
     .mtt-setup .setup-version { font-size: 0.9rem; font-weight: normal; color: var(--color-text-reduced2); }
     .mtt-setup .setup-dbtype { display: block; padding: 3px 0; cursor: pointer; }
     .mtt-setup .setup-dbtype input { margin: 0 6px 0 0; }
+    .mtt-setup .mtt-settings-table.setup-conn .tr:not(:last-child) {
+        border-bottom: none;
+    }
+    .mtt-setup .mtt-settings-table.setup-conn .tr:nth-last-child(2) {
+        border-bottom: 1px solid var(--color-row-underlinig);
+    }
     .mtt-setup .setup-warning {
         padding: 1rem;
         margin-bottom: 1rem;
