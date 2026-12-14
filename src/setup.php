@@ -130,7 +130,30 @@ if ($ver == '')
             </div>
             <input type=hidden name=install value=config>
             <input type=hidden name=stoken value='$csrfToken'>
+            <input type=hidden name=use_rewrite id=use_rewrite value=0>
             </form>
+            <script type='text/javascript'>
+            (function() {
+                var btn = document.querySelector('.mtt-setup button[type=submit]');
+                var field = document.getElementById('use_rewrite');
+                var finished = false;
+                var finish = function(value) {
+                    if (finished) return;
+                    finished = true;
+                    field.value = value ? '1' : '0';
+                    if (btn) btn.disabled = false;
+                };
+                if (btn) btn.disabled = true;
+                var timer = setTimeout(function() { finish(false); }, 3000);
+                fetch('api/__setup_rewrite_probe', {
+                        cache: 'no-store',
+                        headers: { 'MTT-Rewrite-Probe': '1' }
+                    })
+                    .then(function(resp) { return resp.ok ? resp.json() : null; })
+                    .then(function(data) { clearTimeout(timer); finish(!!(data && data.ok)); })
+                    .catch(function() { clearTimeout(timer); finish(false); });
+            })();
+            </script>
         ");
     }
     elseif ($install == 'config')
@@ -141,6 +164,8 @@ if ($ver == '')
         if (!in_array($dbtype, ['sqlite', 'mysql', 'postgres'])) {
             exitError("Unknown database type ". htmlspecialchars($dbtype));
         }
+
+        $useRewrite = ((int)($_POST['use_rewrite'] ?? 0) === 1) ? 1 : 0;
 
         if ($dbtype != 'sqlite' && !array_key_exists('db_host', $_POST)) {
             # Specify connection settings for the selected database type
@@ -176,11 +201,13 @@ if ($ver == '')
                 <input type=hidden name=install value=config>
                 <input type=hidden name=db_type value='$dbtype'>
                 <input type=hidden name=stoken value='$csrfToken'>
+                <input type=hidden name=use_rewrite value='$useRewrite'>
                 </form>
             ");
         }
 
         SetupDbConfig::set('db.type', $dbtype);
+        SetupDbConfig::set('use_rewrite', $useRewrite);
         if ($dbtype == 'mysql' || $dbtype == 'postgres') {
             SetupDbConfig::set('db.host', _post('db_host'));
             SetupDbConfig::set('db.name', _post('db_name'));

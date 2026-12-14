@@ -249,7 +249,18 @@ function requireConfig()
         $defined = defined('MTT_DB_TYPE');
     }
     # It seems not installed
-    if (!$defined) {
+    if (!$defined)
+    {
+        # Lightweight probe used by setup.php to detect URL rewriting support
+        if (($_SERVER['HTTP_MTT_REWRITE_PROBE'] ?? '') === '1') {
+            $probePath = (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+            if ($probePath !== '' && str_ends_with($probePath, '/api/__setup_rewrite_probe')) {
+                header('Content-Type: application/json; charset=utf-8');
+                header('Cache-Control: no-store');
+                echo '{"ok":true}';
+                exit;
+            }
+        }
         die("Not installed. Run <a href=setup.php>setup.php</a> first.");
     }
 }
