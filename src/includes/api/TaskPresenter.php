@@ -42,6 +42,7 @@ final class TaskPresenter
         return array(
             'id' => $task->id ?? '',                //int
             'listId' => $task->listId ?? 0,         //int
+            'parentId' => $task->parentId,          //int
             'authorUsername' => htmlspecialchars($task->authorUsername),
             'listName' => htmlspecialchars($task->listName ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
             'title' => $task->titleHtml(),
@@ -74,6 +75,9 @@ final class TaskPresenter
 
             'tags' => htmlspecialchars(implode(',', $task->tagNames), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
             'tags_ids' => htmlspecialchars(implode(',', $task->tagIds), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+
+            'subtasksTotal' => $task->subtasksTotal,            //int
+            'subtasksCompleted' => $task->subtasksCompleted,    //int
 
             //FIXME: dont use ow
             'ow' => $task->ow,

@@ -86,6 +86,7 @@ END
     `extra` TEXT default NULL,
     PRIMARY KEY(`id`),
     KEY(`list_id`),
+    KEY(`parent_id`, `compl`),
     UNIQUE KEY(`uuid`)
 ) CHARSET=utf8mb4 COLLATE $collation ");
 
@@ -199,6 +200,7 @@ END
     extra TEXT default NULL
 ) ");
         $db->ex("CREATE INDEX {$db->prefix}todo_list_id ON {$db->prefix}todolist (list_id)");
+        $db->ex("CREATE INDEX {$db->prefix}todo_parent_compl ON {$db->prefix}todolist (parent_id, compl)");
         $db->ex("CREATE UNIQUE INDEX {$db->prefix}todo_uuid ON {$db->prefix}todolist (uuid)");
 
         $db->ex(
@@ -306,6 +308,7 @@ END
     extra TEXT default NULL
 ) ");
         $db->ex("CREATE INDEX todo_list_id ON {$db->prefix}todolist (list_id)");
+        $db->ex("CREATE INDEX todo_parent_compl ON {$db->prefix}todolist (parent_id, compl)");
         $db->ex("CREATE UNIQUE INDEX todo_uuid ON {$db->prefix}todolist (uuid)");
 
 

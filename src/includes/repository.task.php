@@ -46,7 +46,7 @@ class TaskRepo
     }
 
 
-    public function findTasks(array $lists, ?bool $compl, array $tags, string $search, int $sort, string $due = '', int $searchOptions = 0, int $filter = 0, int $limit = 0, ?TaskPaginator $paginator = null)
+    public function findTasks(array $lists, ?bool $compl, array $tags, string $search, int $sort, string $due = '', int $searchOptions = 0, int $filter = 0, int $limit = 0, ?TaskPaginator $paginator = null, bool $hideSubtasks = false)
     {
         $makeInts = function (array &$a) { foreach ($a as &$v) $v = (int)$v; };
         $sqlWhere = $sqlWhereListId = $sqlLimit = '';
@@ -179,6 +179,11 @@ class TaskRepo
         elseif ($filter == self::FILTER_EDITED)           $sqlWhere .= " AND d_edited > d_created";
         elseif ($filter == self::FILTER_OPEN_AND_EDITED)  $sqlWhere .= " AND compl=0 AND d_edited > d_created";
 
+        # hide subtasks if requested
+        if ($hideSubtasks) {
+            $sqlWhere .= " AND todo.parent_id=0";
+        }
+
         if ($paginator) {
             $limit = 0;
             $paginatorTotal = (int)$this->db->sq("SELECT COUNT(*) FROM {$this->db->prefix}todolist AS todo WHERE $sqlWhereListId $sqlWhere");
@@ -208,6 +213,7 @@ class TaskRepo
         while ($r = $q->fetchAssoc()) {
              $a[] = Task::fromArray($r);
         }
+        $this->fillSubtaskCounts($a);
 
         return $a;
     }
@@ -249,9 +255,117 @@ class TaskRepo
             ) AS tags_agg ON todo.id = tags_agg.task_id
             WHERE todo.id = $id
         ");
-        if ($r)
-            return Task::fromArray($r);
+        if ($r) {
+            $task = Task::fromArray($r);
+            $this->fillSubtaskCounts([$task]);
+            return $task;
+        }
         return null;
+    }
+
+    /**
+     * Fill subtasks counters for the given tasks.
+     * Counts direct children only, for all subtasks independently of any filters.
+     * @param Task[] $tasks
+     * @return void
+     */
+    public function fillSubtaskCounts(array $tasks): void
+    {
+        if (!$tasks) {
+            return;
+        }
+        $ids = [];
+        foreach ($tasks as $task) {
+            if ($task->id !== null) {
+                $ids[] = (int)$task->id;
+            }
+        }
+        if (!$ids) {
+            return;
+        }
+        $counts = [];
+        foreach (array_chunk(array_values(array_unique($ids)), 500) as $chunk) {
+            $in = implode(',', $chunk);
+            $q = $this->db->dq(
+                "SELECT parent_id, COUNT(*) AS sub_total, SUM(compl) AS sub_completed "
+                . "FROM {$this->db->prefix}todolist "
+                . "WHERE parent_id IN ($in) GROUP BY parent_id"
+            );
+            while ($r = $q->fetchAssoc()) {
+                $counts[(int)$r['parent_id']] = [
+                    (int)$r['sub_total'],
+                    (int)$r['sub_completed'],
+                ];
+            }
+        }
+        foreach ($tasks as $task) {
+            $id = (int)$task->id;
+            if (isset($counts[$id])) {
+                $task->subtasksTotal = $counts[$id][0];
+                $task->subtasksCompleted = $counts[$id][1];
+            }
+        }
+    }
+
+    /**
+     * Check if the task has at least one direct subtask.
+     * @param int|null $taskId
+     * @return bool
+     */
+    public function hasSubtasks(?int $taskId): bool
+    {
+        if (!$taskId) {
+            return false;
+        }
+        return (int)$this->db->sq("SELECT COUNT(*) FROM {$this->db->prefix}todolist WHERE parent_id=?", [$taskId]) > 0;
+    }
+
+    /**
+     * A task can be moved to another list only when it is not a subtask
+     * and has no subtasks.
+     * @param Task $task
+     * @return bool
+     */
+    public function canMoveTask(Task $task): bool
+    {
+        if ($task->parentId > 0) {
+            return false;
+        }
+        return !$this->hasSubtasks($task->id);
+    }
+
+    /**
+     * Validate parent reference of a task.
+     * Only a root task of the same list can be a parent (one level of subtasks).
+     * @param Task $task
+     * @param int $parentId
+     * @return void
+     * @throws InvalidArgumentException
+     */
+    public function validateParent(Task $task, int $parentId): void
+    {
+        if ($parentId === 0) {
+            return;
+        }
+        if ($parentId < 0) {
+            throw new InvalidArgumentException("Unexpected parent id: $parentId");
+        }
+        if ($task->id !== null && $parentId === (int)$task->id) {
+            throw new InvalidArgumentException("Task can not be its own parent");
+        }
+        if ($task->id !== null && $this->hasSubtasks((int)$task->id)) {
+            throw new InvalidArgumentException("Task with subtasks can not be a subtask");
+        }
+        $parent = $this->db->sqa("SELECT id, list_id, parent_id FROM {$this->db->prefix}todolist WHERE id=?", [$parentId]);
+        if (!$parent) {
+            throw new InvalidArgumentException("Parent task not found");
+        }
+        if ((int)$parent['list_id'] !== (int)$task->listId) {
+            throw new InvalidArgumentException("Parent task must be in the same list");
+        }
+        if ((int)$parent['parent_id'] !== 0) {
+            throw new InvalidArgumentException("Parent task must be a root task");
+        }
     }
 
 
@@ -311,6 +425,8 @@ class TaskRepo
         $db = DBConnection::instance();
         return $db->transaction(function () use ($id, $db): int
         {
+            # Detach subtasks of the task being deleted
+            $db->ex("UPDATE {$db->prefix}todolist SET parent_id=0 WHERE parent_id=?", [$id]);
             $db->ex("DELETE FROM {$db->prefix}tag2task WHERE task_id=?", [$id]);
             //NB: we do not delete unused tags from tags table
             $db->dq("DELETE FROM {$db->prefix}todolist WHERE id=?", [$id]);
@@ -485,6 +601,12 @@ class TaskRepo
         if (count($fv) == 0) {
             return 0;
         }
+        if (isset($fv['parent_id'])) {
+            $this->validateParent($task, (int)$fv['parent_id']);
+        }
+        if (isset($fv['list_id']) && !$this->canMoveTask($task)) {
+            throw new InvalidArgumentException("Task with parent or subtasks can not be moved to another list");
+        }
 
         $fields = [];
         $values = [];
@@ -528,17 +650,17 @@ class TaskRepo
         if ($task->id === null) {
             # Create new record
             $a = $task->toArray();
+            $this->validateParent($task, (int)$a['parent_id']);
 
             $a['ow'] = 10 + (int)$this->db->sq("SELECT MAX(ow) FROM {$this->db->prefix}todolist WHERE list_id=? AND compl=?",
                     [$task->listId, $task->isCompleted ? 1 : 0]);
 
             $this->db->transaction(function () use ($task, $list, $a): void
             {
-                //TODO:parent_id
                 $this->db->dq("INSERT INTO {$this->db->prefix}todolist "
-                        . "(uuid,list_id,author_id,title,note,d_created,d_edited,prio,duedate,compl,d_completed,ow,extra) "
-                        . "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                        [$task->uuid, $task->listId, $task->authorId, $task->title, $task->note, $task->d_created,
+                        . "(uuid,list_id,author_id,parent_id,title,note,d_created,d_edited,prio,duedate,compl,d_completed,ow,extra) "
+                        . "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        [$task->uuid, $task->listId, $task->authorId, $a['parent_id'], $task->title, $task->note, $task->d_created,
                         $task->d_edited, $task->priority, $task->duedate, $a['compl'], $task->d_completed, $a['ow'], $a['extra']] );
 
                 $task->id = (int) $this->db->lastInsertId();
@@ -564,6 +686,7 @@ class TaskRepo
         else {
             # Update record
             $a = $task->toArray();
+            $this->validateParent($task, (int)$a['parent_id']);
             //TODO: if completed flag was changed we have to update the $ow
 
             $this->db->transaction(function () use ($task, $list, $a): void
@@ -585,8 +708,8 @@ class TaskRepo
                     $task->setTags([]);
                 }
 
-                $this->db->dq("UPDATE {$this->db->prefix}todolist SET title=?,note=?,prio=?,duedate=?,d_edited=?,extra=? WHERE id=?",
-                    [$task->title, $task->note, $task->priority, $task->duedate, $task->d_edited, $a['extra'],  $task->id] );
+                $this->db->dq("UPDATE {$this->db->prefix}todolist SET title=?,note=?,prio=?,duedate=?,parent_id=?,d_edited=?,extra=? WHERE id=?",
+                    [$task->title, $task->note, $task->priority, $task->duedate, $a['parent_id'], $task->d_edited, $a['extra'],  $task->id] );
             });
         }
     }
@@ -631,6 +754,8 @@ class TaskRepo
         $db = DBConnection::instance();
         return $db->transaction(function () use ($strIds, $db): int
         {
+            # Detach subtasks of the tasks being deleted
+            $db->ex("UPDATE {$db->prefix}todolist SET parent_id=0 WHERE parent_id IN ($strIds)");
             $db->ex("DELETE FROM {$db->prefix}tag2task WHERE task_id IN ($strIds)");
             //NB: we do not delete unused tags from tags table
             $db->dq("DELETE FROM {$db->prefix}todolist WHERE id IN ($strIds)");

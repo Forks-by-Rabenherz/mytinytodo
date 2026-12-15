@@ -811,6 +811,7 @@ function update_18_20(AbstractDatabase $db, string $dbtype)
 
         $db->ex("ALTER TABLE {$db->prefix}todolist ADD `author_id` INT UNSIGNED NOT NULL default 0 AFTER `list_id`");
         $db->ex("ALTER TABLE {$db->prefix}todolist ADD `parent_id` INT UNSIGNED NOT NULL default 0");
+        $db->ex("ALTER TABLE {$db->prefix}todolist ADD KEY `parent_id` (`parent_id`, `compl`)");
         $db->ex("ALTER TABLE {$db->prefix}todolist ADD `extra` TEXT default NULL");
 
         $db->ex("ALTER TABLE {$db->prefix}tags ADD `user_id` INT UNSIGNED NOT NULL default 0");
@@ -856,6 +857,7 @@ function update_18_20(AbstractDatabase $db, string $dbtype)
 
         $db->ex("ALTER TABLE {$db->prefix}todolist ADD author_id INTEGER NOT NULL default 0");
         $db->ex("ALTER TABLE {$db->prefix}todolist ADD parent_id INTEGER NOT NULL default 0");
+        $db->ex("CREATE INDEX {$db->prefix}todo_parent_compl ON {$db->prefix}todolist (parent_id, compl)");
         $db->ex("ALTER TABLE {$db->prefix}todolist ADD extra TEXT default NULL");
 
         $db->ex("ALTER TABLE {$db->prefix}lists ADD user_id INTEGER NOT NULL default 0");
@@ -924,6 +926,7 @@ function update_18_20(AbstractDatabase $db, string $dbtype)
             . "SELECT id,uuid,list_id,1,0,d_created,d_completed,d_edited,compl,title,note,prio,ow,duedate,null "
             . "FROM {$db->prefix}todolist_old");
         $db->ex("CREATE INDEX todo_list_id ON {$db->prefix}todolist (list_id)");
+        $db->ex("CREATE INDEX todo_parent_compl ON {$db->prefix}todolist (parent_id, compl)");
         $db->ex("CREATE UNIQUE INDEX todo_uuid ON {$db->prefix}todolist (uuid)");
         $db->ex("DROP TABLE {$db->prefix}todolist_old");
 

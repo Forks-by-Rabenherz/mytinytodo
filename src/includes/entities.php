@@ -75,6 +75,7 @@ class TaskList extends AbstractTaskList
     public bool $isShowCompleted = false;   # taskview & 1
     public bool $isShowNotes = false;       # taskview & 2
     public bool $isHidden = false;          # taskview & 4
+    public bool $isHideSubtasks = false;    # taskview & 8
     public ?array $extra = null;
 
     function setName(string $name)
@@ -124,6 +125,12 @@ class TaskList extends AbstractTaskList
         $this->changed['taskview'] = true;
     }
 
+    function setIsHideSubtasks(bool $hide)
+    {
+        $this->isHideSubtasks = $hide;
+        $this->changed['taskview'] = true;
+    }
+
     function setFeedKey(string $feedKey)
     {
         if ($feedKey === '' && $this->extra)
@@ -146,7 +153,8 @@ class TaskList extends AbstractTaskList
             'd_edited' => $this->d_edited,
             'sorting' => $this->sorting,
             'published' => $this->published->value,
-            'taskview' => ($this->isShowCompleted ? 1:0) + ($this->isShowNotes ? 2:0) + ($this->isHidden ? 4:0),
+            'taskview' => ($this->isShowCompleted ? 1:0) + ($this->isShowNotes ? 2:0) + ($this->isHidden ? 4:0)
+                + ($this->isHideSubtasks ? 8:0),
             'extra' => null,
         ];
         if ($this->extra) {
@@ -182,6 +190,7 @@ class TaskList extends AbstractTaskList
         $entity->isShowCompleted = boolval($flags & 1);
         $entity->isShowNotes = boolval($flags & 2);
         $entity->isHidden = boolval($flags & 4);
+        $entity->isHideSubtasks = boolval($flags & 8);
 
         if (isset($a['extra'])) {
             $extra = json_decode($a['extra'], true, 10, JSON_INVALID_UTF8_SUBSTITUTE);
@@ -219,6 +228,7 @@ class TaskList extends AbstractTaskList
             'published' => $this->published->value,
             'showCompl' => $this->isShowCompleted ? 1 : 0,
             'showNotes' => $this->isShowNotes ? 1 : 0,
+            'hideSubtasks' => $this->isHideSubtasks ? 1 : 0,
             'hidden' => $this->isHidden ? 1 : 0,
             'feedKey' => $feedKey,
         );
@@ -239,6 +249,7 @@ class AlltasksList extends AbstractTaskList
     public ?int $userId;
     public int $sorting = parent::defaultSort;
     public bool $isShowCompleted = false;
+    public bool $isHideSubtasks = false;
     public bool $isHidden = false;
 
     function setSort(int $sort)
@@ -258,6 +269,11 @@ class AlltasksList extends AbstractTaskList
         $this->isShowCompleted = $showCompleted;
     }
 
+    function setIsHideSubtasks(bool $hide)
+    {
+        $this->isHideSubtasks = $hide;
+    }
+
     static function fromArray(array $opts): self
     {
         $entity = new static();
@@ -267,6 +283,8 @@ class AlltasksList extends AbstractTaskList
             $entity->isHidden = boolval($opts['hidden']);
         if (isset($opts['showCompleted']))
             $entity->isShowCompleted = boolval($opts['showCompleted']);
+        if (isset($opts['hideSubtasks']))
+            $entity->isHideSubtasks = boolval($opts['hideSubtasks']);
         return $entity;
     }
 
@@ -278,6 +296,8 @@ class AlltasksList extends AbstractTaskList
             $a['sort'] = $this->sorting;
         if ($this->isShowCompleted != $default->isShowCompleted)
             $a['showCompleted'] = $this->isShowCompleted;
+        if ($this->isHideSubtasks != $default->isHideSubtasks)
+            $a['hideSubtasks'] = $this->isHideSubtasks;
         if ($this->isHidden != $default->isHidden)
             $a['hidden'] = $this->isHidden;
         return $a;
@@ -292,6 +312,7 @@ class AlltasksList extends AbstractTaskList
             'published' => TaskListAccess::Private->value,
             'showCompl' => $this->isShowCompleted ? 1 : 0,
             'showNotes' => 0,
+            'hideSubtasks' => $this->isHideSubtasks ? 1 : 0,
             'hidden' => $this->isHidden ? 1 : 0,
             'feedKey' => '',
         );
@@ -322,7 +343,7 @@ class Task extends AbstractTask
     public ?int $listId;                # list_id
     public int $authorId = 0;           # author_id
     public ?string $authorUsername = null; # username of the author, filled on select
-    public ?int $parentId = null;       # parent_id
+    public int $parentId = 0;           # parent_id
     public ?string $title;              # title
     public ?string $note = null;        # note
     public int $d_created = 0;
@@ -337,6 +358,10 @@ class Task extends AbstractTask
     public array $tagIds = [];
     public array $tagNames = [];
 
+    # subtasks counters, filled on select (not a database fields)
+    public int $subtasksTotal = 0;
+    public int $subtasksCompleted = 0;
+
     public ?string $listName = null;
 
     static function fromArray(array $a) : self
@@ -348,7 +373,7 @@ class Task extends AbstractTask
         $entity->listId = (int)$a['list_id'];
         $entity->authorId = (int)$a['author_id'];
         $entity->authorUsername = (string)($a['author_username'] ?? '');
-        $entity->parentId = (int)$a['parent_id'];
+        $entity->parentId = (int)($a['parent_id'] ?? 0);
         $entity->title = (string)$a['title'];
         $entity->note = (string)$a['note'];
         $entity->d_created = (int)$a['d_created'];
@@ -388,6 +413,7 @@ class Task extends AbstractTask
             'uuid' => $this->uuid,
             'list_id' => $this->listId,
             'author_id' => $this->authorId,
+            'parent_id' => $this->parentId,
             'title' => $this->title,
             'note' => $this->note,
             'compl' => $this->isCompleted ? 1 : 0,
@@ -547,6 +573,25 @@ class Task extends AbstractTask
         $this->listName = $list->name;
 
         $this->changed['list_id'] = true;
+        return true;
+    }
+
+    /**
+     * Set parent task id (0 means no parent).
+     * Return true if the value was changed.
+     * @param int $parentId
+     * @return bool
+     */
+    function setParentId(int $parentId): bool
+    {
+        if ($parentId < 0)
+            throw new InvalidArgumentException("Unexpected parent id: $parentId");
+        if ($this->parentId === $parentId)
+            return false;
+
+        $this->parentId = $parentId;
+        # NB: we do not change the edited date (new in v2.0)
+        $this->changed['parent_id'] = true;
         return true;
     }
 

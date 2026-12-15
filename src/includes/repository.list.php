@@ -301,6 +301,17 @@ class ListRepo
     {
         return $this->db->transaction(function () use ($listId): int
         {
+            # Detach subtasks of completed tasks before deletion.
+            # The subquery is wrapped into a derived table with DISTINCT to avoid MySQL error 1093
+            # ("You can't specify target table for update in FROM clause"): DISTINCT makes MySQL
+            # materialize the derived table instead of merging it into the UPDATE statement.
+            $this->db->ex(
+                "UPDATE {$this->db->prefix}todolist SET parent_id=0 WHERE parent_id IN ("
+                . "SELECT id FROM ("
+                . "  SELECT DISTINCT id FROM {$this->db->prefix}todolist WHERE list_id=? and compl=1"
+                . ") AS completed_ids)",
+                [$listId]
+            );
             $this->db->ex("DELETE FROM {$this->db->prefix}tag2task WHERE task_id IN
                 (SELECT id FROM {$this->db->prefix}todolist WHERE list_id=? and compl=1)",
                     array($listId));

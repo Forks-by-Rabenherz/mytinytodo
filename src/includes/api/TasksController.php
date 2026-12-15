@@ -52,6 +52,8 @@ class TasksController extends ApiController {
             $showCompleted = null;
         }
 
+        $hideSubtasks = (_get('hideSubtasks') == 1);
+
         $tags = [
             'excludeAll' => false,
             'includeAny' => false,
@@ -126,7 +128,7 @@ class TasksController extends ApiController {
         $t['list'] = [];
 
         $taskRepo = new TaskRepo($db);
-        $tasks = $taskRepo->findTasks($lists, $showCompleted, $tags, $search, $sort, $due, $searchOptions, 0, 0, $paginator);
+        $tasks = $taskRepo->findTasks($lists, $showCompleted, $tags, $search, $sort, $due, $searchOptions, 0, 0, $paginator, $hideSubtasks);
         foreach ($tasks as $task) {
             $t['list'][] = $this->taskPresenter()->toJsonApiArray($task);
         }
@@ -142,7 +144,7 @@ class TasksController extends ApiController {
             $t['pagination_limit'] = -1;
         }
 
-        if ( (_get('saveCompl') || _get('saveSort'))  && $this->access->haveWriteAccess($listId))
+        if ( (_get('saveCompl') || _get('saveSort') || _get('saveHideSubTasks'))  && $this->access->haveWriteAccess($listId))
         {
             if (!isset($listRepo))
                 $listRepo = new ListRepo($db);
@@ -153,6 +155,8 @@ class TasksController extends ApiController {
                 $list->setIsShowCompleted( $showCompleted === null );
             if (_get('saveSort'))
                 $list->setSort($sort);
+            if (_get('saveHideSubTasks'))
+                $list->setIsHideSubtasks($hideSubtasks);
 
             if ($list instanceof AlltasksList)
                 $listRepo->updateAlltasksList($list);
@@ -369,6 +373,7 @@ class TasksController extends ApiController {
         $repo = new TaskRepo(DBConnection::instance());
         foreach ($tasks as $task) {
             if ($task->listId === $list->id) continue;
+            if (!$repo->canMoveTask($task)) continue;
             if ($task->setList($list)) {
                 $repo->updateTaskProperties($task);
                 $ids[] = [ 'id' => $task->id ];
@@ -738,6 +743,31 @@ class TasksController extends ApiController {
     }
 
 
+    /**
+     * Read parentId from the request body. Empty/null/missing value means no parent.
+     * @return int
+     */
+    private function parseParentId(): int
+    {
+        $value = $this->req->jsonBody['parentId'] ?? null;
+        if ($value === null || $value === '' || $value === 0 || $value === '0') {
+            return 0;
+        }
+        return (int)$value;
+    }
+
+    /**
+     * @return array{ok:false,total:0,error:string}
+     */
+    private function invalidParentResult(): array
+    {
+        return [
+            'ok' => false,
+            'total' => 0,
+            'error' => "Invalid parent task",
+        ];
+    }
+
     private function newTaskInList(TaskList $list, int $authorId, string $authorUsername, bool $isOwner): ?array
     {
         $failedResult = [
@@ -777,10 +807,15 @@ class TasksController extends ApiController {
             $task->setPriority($prio);
             $task->setDuedate($duedate);
             $task->tagNames = $this->prepareTaskTagNames($tags);
+            $task->setParentId($this->parseParentId());
         }
 
         $repo = new TaskRepo(DBConnection::instance());
-        $repo->saveTask($task, $list);
+        try {
+            $repo->saveTask($task, $list);
+        } catch (InvalidArgumentException $e) {
+            return $this->invalidParentResult();
+        }
         MTTNotificationCenter::postNotification(MTTNotification::didCreateTask, $task);
 
         return [
@@ -819,10 +854,15 @@ class TasksController extends ApiController {
             $task->setPriority($prio);
             $task->setDuedate($duedate);
             $task->tagNames = $this->prepareTaskTagNames(is_string($tags) ? $tags : '');
+            $task->setParentId($this->parseParentId());
         }
 
         $repo = new TaskRepo(DBConnection::instance());
-        $repo->saveTask($task, $list);
+        try {
+            $repo->saveTask($task, $list);
+        } catch (InvalidArgumentException $e) {
+            return $this->invalidParentResult();
+        }
         MTTNotificationCenter::postNotification(MTTNotification::didCreateTask, $task);
 
         return [
@@ -858,10 +898,18 @@ class TasksController extends ApiController {
             $task->setPriority($prio);
             $task->setDuedate($duedate);
             $task->tagNames = $this->prepareTaskTagNames($tags);
+
+            if (array_key_exists('parentId', $this->req->jsonBody)) {
+                $task->setParentId($this->parseParentId());
+            }
         }
 
         $repo = new TaskRepo(DBConnection::instance());
-        $repo->saveTask($task, $list);
+        try {
+            $repo->saveTask($task, $list);
+        } catch (InvalidArgumentException $e) {
+            return $this->invalidParentResult();
+        }
 
         MTTNotificationCenter::postNotification(MTTNotification::didEditTask, [
             'task' => $task
@@ -891,8 +939,16 @@ class TasksController extends ApiController {
         }
         $list = $this->access->checkAndGetListForWrite($toId, true);
 
+        $repo = new TaskRepo(DBConnection::instance());
+        if (!$repo->canMoveTask($task)) {
+            return [
+                'ok' => false,
+                'total' => 0,
+                'error' => "Task with parent or subtasks can not be moved",
+            ];
+        }
+
         if ($task->setList($list)) {
-            $repo = new TaskRepo(DBConnection::instance());
             $repo->updateTaskProperties($task);
             MTTNotificationCenter::postNotification(MTTNotification::didEditTask, [
                 'property' => 'listId',
