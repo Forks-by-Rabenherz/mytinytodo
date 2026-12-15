@@ -49,7 +49,7 @@ $csrfToken = htmlspecialchars($csrfToken);
 $mttVersion = htmlspecialchars(MTTVersion::VERSION);
 
 
-$configExists = file_exists(MTTPATH. 'config.php');
+$configExists = file_exists(MTTPATH. 'config.php') && filesize(MTTPATH. 'config.php') > 0;
 if ($configExists)
 {
     require_once(MTTPATH. 'config.php');
