@@ -308,6 +308,61 @@ class TaskRepo
     }
 
     /**
+     * Suggest root tasks of the list for parent selection (autocomplete).
+     * Matches title prefix and, when the query is numeric, task id as well.
+     * @param int $listId
+     * @param string $prefix
+     * @param int $excludeId Exclude this task id from results
+     * @param int $limit
+     * @return array<int, array{id: int, title: string}>
+     */
+    public function suggestRootTasks(int $listId, string $prefix, int $excludeId = 0, int $limit = 8): array
+    {
+        if ($limit < 1) {
+            $limit = 8;
+        }
+        $prefix = trim($prefix);
+        $sqlWhere = 'todo.list_id = ? AND todo.parent_id = 0';
+        $values = [$listId];
+        if ($excludeId > 0) {
+            $sqlWhere .= ' AND todo.id <> ?';
+            $values[] = $excludeId;
+        }
+        $idMatch = 0;
+        if ($prefix !== '') {
+            if (preg_match('/^\d+$/', $prefix)) {
+                $idMatch = (int)$prefix;
+                $sqlWhere .= ' AND (' . $this->db->aiciLike('title', '%s%%', $prefix) . ' OR todo.id = ?)';
+                $values[] = $idMatch;
+            }
+            else {
+                $sqlWhere .= ' AND ' . $this->db->aiciLike('title', '%s%%', $prefix);
+            }
+        }
+        $collate = '';
+        if ($this->db::DBTYPE === DBConnection::DBTYPE_SQLITE || $this->db::DBTYPE === DBConnection::DBTYPE_MYSQL) {
+            $collate = "COLLATE {$this->db->orderCollation}";
+        }
+        $sqlOrder = '';
+        if ($idMatch > 0) {
+            $sqlOrder = " CASE WHEN todo.id = $idMatch THEN 0 ELSE 1 END,";
+        }
+        $q = $this->db->dq(
+            "SELECT todo.id, todo.title FROM {$this->db->prefix}todolist AS todo "
+            . "WHERE $sqlWhere ORDER BY $sqlOrder todo.title $collate ASC, todo.id ASC LIMIT $limit",
+            $values
+        );
+        $a = [];
+        while ($r = $q->fetchAssoc()) {
+            $a[] = [
+                'id' => (int)$r['id'],
+                'title' => (string)$r['title'],
+            ];
+        }
+        return $a;
+    }
+
+    /**
      * Check if the task has at least one direct subtask.
      * @param int|null $taskId
      * @return bool

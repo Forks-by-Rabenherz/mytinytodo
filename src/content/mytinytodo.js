@@ -29,6 +29,7 @@ var flag = {
     showAllTagsInEditor: false,
     selTasksTagsChanged: false,
     selTasksTagsMenuReopening: false,
+    addTaskListId: null,
     notePreviewSeq: 0
 };
 var taskCnt = { total:0, totalOnPage:0, past: 0, today:0, soon:0 };
@@ -42,7 +43,7 @@ const tabLists = {
         this._lists = {};
         this._length = 0;
         this._order = [];
-        this._alltasks = { id:-1, showCompl:0, sort:103, name:mtt.lang.get('alltasks') };
+        this._alltasks = { id:-1, showCompl:0, hideSubtasks:0, sort:103, name:mtt.lang.get('alltasks') };
     },
     length() {
         return this._length;
@@ -755,6 +756,42 @@ const mtt = window.mytinytodo = {
                 this.value = terms.join( ", " );
                 return false;
             }
+        });
+
+        $("#editparent").autocomplete({
+            minLength: 0,
+            source: function(request, response) {
+                const form = document.getElementById('taskedit_form');
+                const taskId = parseInt(form.id.value) || 0;
+                const task = taskId ? taskList[taskId] : null;
+                const listId = taskId ? (task ? task.listId : 0) : getNewTaskListId();
+                if (!listId || listId == -1) {
+                    response([]);
+                    return;
+                }
+                mtt.db.request('suggestParent', {list:listId, q:request.term, exclude:taskId}, function(json){
+                    const items = (json && json.list) ? json.list : [];
+                    response(items.map(function(item){
+                        return {
+                            label: '#' + item.id + ' ' + item.titleText,
+                            value: String(item.id),
+                            id: item.id
+                        };
+                    }));
+                });
+            },
+            focus: function() {
+                // prevent value inserted on focus using keyboard
+                return false;
+            },
+            select: function( event, ui ) {
+                $('#editparent').val(ui.item.id);
+                return false;
+            }
+        });
+
+        $('#editparent').on('focus', function(){
+            $(this).autocomplete('search', $(this).val());
         });
 
         $('#taskedit_form').find('select,input,textarea').bind('change keypress', function(){
@@ -1578,6 +1615,7 @@ function loadTasks(opts)
     if (!flag.canManageList) {
         opts.saveSort = 0;
         opts.saveCompl = 0;
+        opts.saveHideSubTasks = 0;
     }
     if (opts.clearTasklist) {
         $('#tasklist').html('');
@@ -1605,6 +1643,8 @@ function loadTasks(opts)
         due: filter.due,
         saveCompl: opts.saveCompl,
         saveSort: opts.saveSort,
+        hideSubtasks: curList.hideSubtasks ? 1 : 0,
+        saveHideSubTasks: opts.saveHideSubTasks,
         limit: pagination.limit,
         page: pagination.page
     }, function(json){
@@ -1686,7 +1726,7 @@ function applyListAccessUI(mode)
     $('.mtt-tabs-new-button').toggle(ownerOnly);
     $('#seltasksbtn').toggle(flag.canSelectTasks);
     $('#sortByHand').toggle(ownerOnly);
-    $('#taskedit_prio_row,#taskedit_duedate_row,#taskedit_tags_row').toggle(ownerOnly);
+    $('#taskedit_prio_row,#taskedit_duedate_row,#taskedit_tags_row,#taskedit_parent_row').toggle(ownerOnly);
 
     if (!flag.canSelectTasks && $('#mtt').is('.select-tasks')) {
         switchSelectTasksMode(false);
@@ -1727,6 +1767,7 @@ function prepareTaskBlocks(item)
                         preparePrio(item.prio,id) +
                         '<span class="task-title">' + prepareTaskTitleInlineHtml(item.title) + '</span> ' +
                         (curList.id == -1 ? prepareListNameInline(item) : '') +
+                        prepareSubtaskCount(item) +
                         '<span class="task-tags">' + prepareTagsStr(item) + '</span>' +
                         (dateInlineMode ? dateHtml : '') +
                     '</div>' +
@@ -1743,6 +1784,17 @@ function prepareTaskBlocks(item)
         '</div>';
 };
 mtt.prepareTaskBlocks = prepareTaskBlocks;
+
+function prepareSubtaskCount(item)
+{
+    const total = parseInt(item.subtasksTotal) || 0;
+    if (total < 1) {
+        return '';
+    }
+    const completed = parseInt(item.subtasksCompleted) || 0;
+    return '<span class="task-subtasks">' + completed + '/' + total + '</span>';
+};
+mtt.prepareSubtaskCount = prepareSubtaskCount;
 
 function prepareTaskTitleInlineHtml(s)
 {
@@ -2293,6 +2345,7 @@ function listMenuClick(el, menu)
         case 'btnExportICAL': return true;
         case 'btnRssFeed': return true;
         case 'btnShowCompleted': showCompletedToggle(); break;
+        case 'btnHideSubtasks': hideSubtasksToggle(); break;
         case 'btnClearCompleted': clearCompleted(); break;
     }
     return false;
@@ -2394,6 +2447,8 @@ function editTask(id)
     form.tags.value = dehtml(item.tags).split(',').join(', ');
     form.duedate.value = item.duedate;
     form.prio.value = item.prio;
+    const parentId = parseInt(item.parentId) || 0;
+    form.parentId.value = parentId ? parentId : '';
     $('#taskedit_id').text('#' + item.id).attr('href', mtt.urlForTask(item.id));
     $('#taskedit_info .date-created-value').text(item.date).attr('title', item.dateFull);;
     if (item.isEdited && !item.compl) {
@@ -2411,6 +2466,7 @@ function editTask(id)
         $('#taskedit_info .date-completed').hide();
     }
     showEditForm();
+    $('#taskedit_parent_row').toggle(flag.canManageList && !item.subtasksTotal);
     return false;
 };
 
@@ -2423,15 +2479,23 @@ function clearEditForm()
     form.duedate.value = '';
     form.prio.value = '0';
     form.id.value = '';
+    form.parentId.value = '';
 };
 
-function showEditForm(isAdd)
+function getNewTaskListId()
+{
+    return flag.addTaskListId || curList.id;
+};
+
+function showEditForm(isAdd, listId)
 {
     if (isAdd && !flag.canCreateTasks)
         return false;
+    flag.addTaskListId = listId || null;
     switchSelectTasksMode(false);
     let form = document.getElementById('taskedit_form');
-    $('#taskedit_prio_row,#taskedit_duedate_row,#taskedit_tags_row').toggle(flag.canManageList);
+    $('#taskedit_prio_row,#taskedit_duedate_row,#taskedit_tags_row,#taskedit_parent_row').toggle(flag.canManageList);
+    $("#editparent").autocomplete('close');
     if (isAdd)
     {
         clearEditForm();
@@ -2440,7 +2504,7 @@ function showEditForm(isAdd)
         if (mtt.options.autotag) form.tags.value = mtt.filter.getTags();
         if ($('#task').val() != '')
         {
-            mtt.db.request('parseTaskStr', { list:curList.id, title:$('#task').val(), tag:mtt.filter.getTags() }, function(json){
+            mtt.db.request('parseTaskStr', { list:getNewTaskListId(), title:$('#task').val(), tag:mtt.filter.getTags() }, function(json){
                 if(!json) return;
                 form.task.value = json.title
                 form.tags.value = (form.tags.value != '') ? form.tags.value +', '+ json.tags : json.tags;
@@ -2457,6 +2521,10 @@ function showEditForm(isAdd)
     }
     $(document).on('keydown.mttback', function(event) {
         if (event.keyCode == 27) { //Esc pressed
+            if (event.isDefaultPrevented()) {
+                // Esc was handled by a widget (autocomplete, datepicker)
+                return;
+            }
             mtt.pageBack(true);
         }
     });
@@ -2472,6 +2540,7 @@ function showEditForm(isAdd)
 function saveTask(form)
 {
     $("#edittags").autocomplete('close');
+    $("#editparent").autocomplete('close');
     if (flag.readOnly)
         return false;
     if (form.isadd.value != 0)
@@ -2487,10 +2556,12 @@ function saveTask(form)
 
     mtt.db.request( 'editTask', {
             id: form.id.value, title: form.task.value, note: form.note.value,
-            prio: form.prio.value, tags: form.tags.value, duedate: duedate
+            prio: form.prio.value, tags: form.tags.value, duedate: duedate,
+            parentId: form.parentId.value
         },
         function(json) {
             if (!json.total) {
+                if (json.error) flashError(json.error);
                 return;
             }
             const item = json.list[0];
@@ -2710,19 +2781,22 @@ function submitFullTask(form)
 
     mtt.db.request( 'fullNewTask',
         {
-            list: curList.id,
+            list: getNewTaskListId(),
             tag: mtt.filter.getTags(),
             title: form.task.value,
             note: form.note.value,
             prio: form.prio.value,
             tags: form.tags.value,
-            duedate: duedate
+            duedate: duedate,
+            parentId: form.parentId.value
         },
         function(json) {
             if (!json.total) {
+                if (json.error) flashError(json.error);
                 return;
             }
-            form.task.value = '';
+            flag.addTaskListId = null;
+            clearEditForm();
             const item = json.list[0];
             //curList.lastTaskCreatedTime = item.dateInt;
             mtt.pageBack();
@@ -3235,9 +3309,12 @@ function taskContextMenu(el, id)
         onclick: taskContextClick,
         beforeShow: function() {
             var taskId = this.tag;
+            var task = taskList[taskId];
             $('#taskrow_'+taskId).addClass('menu-active');
             $('#cmenu_copy_link a').attr('href', mtt.urlForTask(taskId));
-            $('#cmenu_prio, #cmenu_move, #cmenu_delete').toggle(flag.canManageList);
+            $('#cmenu_prio, #cmenu_delete').toggle(flag.canManageList);
+            $('#cmenu_addsubtask').toggle(flag.canManageList && !!task && task.parentId == 0);
+            $('#cmenu_move').toggle(flag.canManageList && !!task && task.parentId == 0 && !task.subtasksTotal);
             $('#cmenupriocontainer li').removeClass('mtt-item-checked');
             $('#cmenu_prio\\:'+ taskList[taskId].prio).addClass('mtt-item-checked');
         },
@@ -3262,6 +3339,7 @@ function taskContextClick(el, menu)
     }
     switch(id) {
         case 'cmenu_edit': editTask(taskId); break;
+        case 'cmenu_addsubtask': addSubtask(taskId); break;
         /*case 'cmenu_note': toggleTaskNote(taskId); break;*/
         case 'cmenu_copy_link': copyTaskLink(taskId); break;
         case 'cmenu_delete': deleteTask(taskId); break;
@@ -3270,6 +3348,17 @@ function taskContextClick(el, menu)
             if(menu.$caller && menu.$caller.attr('id')=='cmenu_move') moveTaskToList(taskId, value);
             break;
     }
+};
+
+function addSubtask(parentId)
+{
+    const parent = taskList[parentId];
+    if (!parent || !flag.canManageList || !flag.canCreateTasks || parent.parentId != 0)
+        return false;
+    showEditForm(true, parent.listId);
+    const form = document.getElementById('taskedit_form');
+    form.parentId.value = parent.id;
+    return false;
 };
 
 function copyTaskLink(id)
@@ -3405,6 +3494,12 @@ function tabmenuOnListSelected(a)
     else {
         $('#btnShowCompleted').removeClass('mtt-item-checked');
     }
+    if (list.hideSubtasks) {
+        $('#btnHideSubtasks').addClass('mtt-item-checked');
+    }
+    else {
+        $('#btnHideSubtasks').removeClass('mtt-item-checked');
+    }
     if (list.feedKey !== undefined && list.feedKey !== '') {
         $('#btnFeedKey').addClass('mtt-item-checked');
         $('#btnShowFeedKey').removeClass('mtt-item-disabled');
@@ -3434,6 +3529,17 @@ function showCompletedToggle()
     else
         $('#btnShowCompleted').removeClass('mtt-item-checked');
     loadTasks({saveCompl:1});
+};
+
+function hideSubtasksToggle()
+{
+    const act = curList.hideSubtasks ? 0 : 1;
+    curList.hideSubtasks = tabLists.get(curList.id).hideSubtasks = act;
+    if (act)
+        $('#btnHideSubtasks').addClass('mtt-item-checked');
+    else
+        $('#btnHideSubtasks').removeClass('mtt-item-checked');
+    loadTasks({ saveHideSubTasks: flag.canManageList ? 1 : 0 });
 };
 
 function clearCompleted()

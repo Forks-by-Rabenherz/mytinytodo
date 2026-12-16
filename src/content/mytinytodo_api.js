@@ -111,8 +111,10 @@ MytinytodoAjaxApi.prototype = {
         if (params.searchOptions) q += '&so=' + encodeURIComponent(params.searchOptions);
         if (params.limit) q += '&limit=' + parseInt(params.limit);
         if (params.page)  q += '&page=' + parseInt(params.page);
+        if (params.hideSubtasks) q += '&hideSubtasks=1';
         if (params.saveCompl && params.saveCompl != 0) q += '&saveCompl=1';
         if (params.saveSort && params.saveSort != 0) q += '&saveSort=1';
+        if (params.saveHideSubTasks && params.saveHideSubTasks != 0) q += '&saveHideSubTasks=1';
 
         $.getJSON(mytinytodo.apiUrl + endpoint + (mytinytodo.apiUrl.indexOf('?') > -1 ? '&' : '?') +
             'list='+params.list+'&compl='+params.compl+'&sort='+params.sort+q,
@@ -130,6 +132,7 @@ MytinytodoAjaxApi.prototype = {
                 list: params.list,
                 title: params.title,
                 tag: params.tag,
+                parentId: params.parentId,
             }),
             success: callback,
             dataType: 'json'
@@ -150,6 +153,7 @@ MytinytodoAjaxApi.prototype = {
                 prio: params.prio,
                 tags: params.tags,
                 duedate: params.duedate,
+                parentId: params.parentId,
                 /* tag: params.tag, // We do not send current tag filter, autotag should set it in the form and include in tags */
             }),
             success: callback,
@@ -170,6 +174,7 @@ MytinytodoAjaxApi.prototype = {
                 prio: params.prio,
                 tags: params.tags,
                 duedate: params.duedate,
+                parentId: params.parentId,
             }),
             success: callback,
             dataType: 'json'
@@ -257,6 +262,15 @@ MytinytodoAjaxApi.prototype = {
             success: callback,
             dataType: 'json'
         });
+    },
+
+    suggestParent(params, callback) {
+        const query = {
+            list: params.list,
+            q: params.q
+        };
+        if (params.exclude) query.exclude = params.exclude;
+        $.getJSON(mytinytodo.apiUrl + 'tasks/suggestParent', query, callback);
     },
 
     suggestTags(params, callback) {

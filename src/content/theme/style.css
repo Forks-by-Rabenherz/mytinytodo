@@ -980,6 +980,14 @@ li.task-row .task-multiselect {
   margin:0px 3px;
   display: inline;
 }
+.task-subtasks {
+  margin: 0px 3px;
+  padding: 0px 3px;
+  font-size: 0.9rem;
+  background-color: var(--color-tasklist-listname-bg);
+  color: var(--color-tasklist-listname);
+  white-space: nowrap;
+}
 .task-tags:empty {
   margin:0;
 }

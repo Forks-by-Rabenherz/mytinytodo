@@ -116,6 +116,10 @@ $().ready(function(){
   <span class="h"><?php _e('due');?> </span>
   <input name="duedate" id="duedate" value="" class="in100 form-input" title="Y-M-D, M/D/Y, D.M.Y, M/D, D.M" autocomplete="off" type="text">
 </div>
+<div class="form-row form-row-short" id="taskedit_parent_row">
+  <span class="h"><?php _e('taskedit_parent');?></span>
+  <input type="text" name="parentId" id="editparent" value="" class="in100 form-input" autocomplete="off" placeholder="<?php _e('parent_none');?>">
+</div>
 <div class="form-row">
   <div class="h"><?php _e('task');?></div>
   <input type="text" name="task" value="" class="inmax form-input" maxlength="250" autocomplete="off">
@@ -214,6 +218,7 @@ $().ready(function(){
   <li class="mtt-need-list mtt-need-real-list mtt-menu-indicator" submenu="listsharemenucontainer"><div class="submenu-icon"></div><?php _e('list_share'); ?></li>
   <li class="mtt-menu-delimiter mtt-need-real-list"></li>
   <li class="mtt-need-list" id="btnShowCompleted"><div class="menu-icon"></div><?php _e('list_showcompleted');?></li>
+  <li class="mtt-need-list" id="btnHideSubtasks"><div class="menu-icon"></div><?php _e('list_hidesubtasks');?></li>
 </ul>
 </div>
 
@@ -270,6 +275,7 @@ $().ready(function(){
 <div id="taskcontextcontainer" class="mtt-menu-container" style="display:none">
 <ul>
   <li id="cmenu_edit"><b><?php _e('action_edit');?></b></li>
+  <li id="cmenu_addsubtask"><?php _e('cmenu_addsubtask');?></li>
   <li id="cmenu_prio" class="mtt-menu-indicator" submenu="cmenupriocontainer"><div class="submenu-icon"></div><?php _e('action_priority');?></li>
   <li id="cmenu_move" class="mtt-menu-indicator" submenu="cmenulistscontainer"><div class="submenu-icon"></div><?php _e('action_move');?></li>
   <li id="cmenu_copy_link"><a href="#"><?php _e('action_copy_link');?></a></li>

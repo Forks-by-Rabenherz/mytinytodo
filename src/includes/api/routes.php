@@ -39,6 +39,9 @@ return [
     '/tasks/(-?\d+)/position' => [
         'PUT'     => [ TasksController::class , 'putPosition' ],
     ],
+    '/tasks/suggestParent' => [
+        'GET' => [ TasksController::class , 'getParentSuggestions' ],
+    ],
     '/tasks/parseTitle' => [
         'POST' => [ TasksController::class , 'postParseTitle' ],
     ],

@@ -609,6 +609,43 @@ class TasksController extends ApiController {
 
 
     /**
+     * Suggest root tasks of the list for parent selection (autocomplete).
+     * Query params: list (required, real list), q (title prefix or task id), exclude (task id to exclude).
+     * @return void
+     * @throws Exception
+     */
+    function getParentSuggestions(): void
+    {
+        $listId = (int)_get('list');
+        if ($listId <= 0) {
+            $this->response->errorJsonContent(__("listNotFound"), 404);
+            return;
+        }
+        $list = $this->access->checkAndGetListForRead($listId);
+        if (!$this->access->canWriteToList($list)) {
+            throw new AccessDeniedException();
+        }
+        $q = trim((string)_get('q'));
+        $excludeId = (int)_get('exclude');
+        $tasks = (new TaskRepo(DBConnection::instance()))->suggestRootTasks($listId, $q, $excludeId, 8);
+
+        $items = [];
+        foreach ($tasks as $task) {
+            $items[] = [
+                'id' => $task['id'],
+                'title' => htmlspecialchars($task['title'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+                'titleText' => $task['title'],
+            ];
+        }
+        $this->response->data = [
+            'ok' => true,
+            'total' => count($items),
+            'list' => $items,
+        ];
+    }
+
+
+    /**
      * Parse task input string to components for representing in edit/add form
      * @return void
      * @throws Exception
