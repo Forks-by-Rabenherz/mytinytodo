@@ -34,20 +34,24 @@ function htmlarray_ref(&$a, $exclude = null)
     return;
 }
 
-function _post(string $param, $defvalue = '')
+function _post(string $param, int|string $defvalue = ''): int|string
 {
     $v = $_POST[$param] ?? $defvalue;
     if (is_array($v))
         throw new Exception("Array is not supported");
-    return $v;
+    if (is_int($v))
+        return $v;
+    return (string)$v;
 }
 
-function _get(string $param, $defvalue = '')
+function _get(string $param, int|string $defvalue = ''): int|string
 {
     $v = $_GET[$param] ?? $defvalue;
     if (is_array($v))
         throw new Exception("Array is not supported");
-    return $v;
+    if (is_int($v))
+        return $v;
+    return (string)$v;
 }
 
 function _server(string $param, $defvalue = '')
