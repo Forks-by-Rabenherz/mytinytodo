@@ -75,7 +75,7 @@ class TaskList extends AbstractTaskList
     public bool $isShowCompleted = false;   # taskview & 1
     public bool $isShowNotes = false;       # taskview & 2
     public bool $isHidden = false;          # taskview & 4
-    public bool $isHideSubtasks = false;    # taskview & 8
+    public bool $isShowSubtasks = true;     # !(taskview & 8)
     public ?array $extra = null;
 
     function setName(string $name)
@@ -125,9 +125,9 @@ class TaskList extends AbstractTaskList
         $this->changed['taskview'] = true;
     }
 
-    function setIsHideSubtasks(bool $hide)
+    function setIsShowSubtasks(bool $show)
     {
-        $this->isHideSubtasks = $hide;
+        $this->isShowSubtasks = $show;
         $this->changed['taskview'] = true;
     }
 
@@ -154,7 +154,7 @@ class TaskList extends AbstractTaskList
             'sorting' => $this->sorting,
             'published' => $this->published->value,
             'taskview' => ($this->isShowCompleted ? 1:0) + ($this->isShowNotes ? 2:0) + ($this->isHidden ? 4:0)
-                + ($this->isHideSubtasks ? 8:0),
+                + ($this->isShowSubtasks ? 0:8),
             'extra' => null,
         ];
         if ($this->extra) {
@@ -190,7 +190,7 @@ class TaskList extends AbstractTaskList
         $entity->isShowCompleted = boolval($flags & 1);
         $entity->isShowNotes = boolval($flags & 2);
         $entity->isHidden = boolval($flags & 4);
-        $entity->isHideSubtasks = boolval($flags & 8);
+        $entity->isShowSubtasks = !boolval($flags & 8);
 
         if (isset($a['extra'])) {
             $extra = json_decode($a['extra'], true, 10, JSON_INVALID_UTF8_SUBSTITUTE);
@@ -219,6 +219,7 @@ class TaskList extends AbstractTaskList
                 'sort' => static::defaultSort,
                 'published' => $this->published->value,
                 'showCompl' => static::defaultShowCompl,
+                'showSubtasks' => 1,
         );
 
         return array(
@@ -228,7 +229,7 @@ class TaskList extends AbstractTaskList
             'published' => $this->published->value,
             'showCompl' => $this->isShowCompleted ? 1 : 0,
             'showNotes' => $this->isShowNotes ? 1 : 0,
-            'hideSubtasks' => $this->isHideSubtasks ? 1 : 0,
+            'showSubtasks' => $this->isShowSubtasks ? 1 : 0,
             'hidden' => $this->isHidden ? 1 : 0,
             'feedKey' => $feedKey,
         );
@@ -249,7 +250,7 @@ class AlltasksList extends AbstractTaskList
     public ?int $userId;
     public int $sorting = parent::defaultSort;
     public bool $isShowCompleted = false;
-    public bool $isHideSubtasks = false;
+    public bool $isShowSubtasks = true;
     public bool $isHidden = false;
 
     function setSort(int $sort)
@@ -269,9 +270,9 @@ class AlltasksList extends AbstractTaskList
         $this->isShowCompleted = $showCompleted;
     }
 
-    function setIsHideSubtasks(bool $hide)
+    function setIsShowSubtasks(bool $show)
     {
-        $this->isHideSubtasks = $hide;
+        $this->isShowSubtasks = $show;
     }
 
     static function fromArray(array $opts): self
@@ -283,8 +284,8 @@ class AlltasksList extends AbstractTaskList
             $entity->isHidden = boolval($opts['hidden']);
         if (isset($opts['showCompleted']))
             $entity->isShowCompleted = boolval($opts['showCompleted']);
-        if (isset($opts['hideSubtasks']))
-            $entity->isHideSubtasks = boolval($opts['hideSubtasks']);
+        if (isset($opts['showSubtasks']))
+            $entity->isShowSubtasks = boolval($opts['showSubtasks']);
         return $entity;
     }
 
@@ -296,8 +297,8 @@ class AlltasksList extends AbstractTaskList
             $a['sort'] = $this->sorting;
         if ($this->isShowCompleted != $default->isShowCompleted)
             $a['showCompleted'] = $this->isShowCompleted;
-        if ($this->isHideSubtasks != $default->isHideSubtasks)
-            $a['hideSubtasks'] = $this->isHideSubtasks;
+        if ($this->isShowSubtasks != $default->isShowSubtasks)
+            $a['showSubtasks'] = $this->isShowSubtasks;
         if ($this->isHidden != $default->isHidden)
             $a['hidden'] = $this->isHidden;
         return $a;
@@ -312,7 +313,7 @@ class AlltasksList extends AbstractTaskList
             'published' => TaskListAccess::Private->value,
             'showCompl' => $this->isShowCompleted ? 1 : 0,
             'showNotes' => 0,
-            'hideSubtasks' => $this->isHideSubtasks ? 1 : 0,
+            'showSubtasks' => $this->isShowSubtasks ? 1 : 0,
             'hidden' => $this->isHidden ? 1 : 0,
             'feedKey' => '',
         );

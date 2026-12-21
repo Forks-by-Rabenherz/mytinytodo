@@ -232,7 +232,7 @@ $().ready(function(){
   <li class="mtt-need-list mtt-need-real-list mtt-menu-indicator" submenu="listsharemenucontainer"><div class="submenu-icon"></div><?php _e('list_share'); ?></li>
   <li class="mtt-menu-delimiter mtt-need-real-list"></li>
   <li class="mtt-need-list" id="btnShowCompleted"><div class="menu-icon"></div><?php _e('list_showcompleted');?></li>
-  <li class="mtt-need-list" id="btnHideSubtasks"><div class="menu-icon"></div><?php _e('list_hidesubtasks');?></li>
+  <li class="mtt-need-list" id="btnShowSubtasks"><div class="menu-icon"></div><?php _e('list_showsubtasks');?></li>
 </ul>
 </div>
 

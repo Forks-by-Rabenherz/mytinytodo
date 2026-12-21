@@ -52,7 +52,7 @@ class TasksController extends ApiController {
             $showCompleted = null;
         }
 
-        $hideSubtasks = (_get('hideSubtasks') == 1);
+        $showSubtasks = boolval((int)_get('showSubtasks', 1));
 
         $tags = [
             'excludeAll' => false,
@@ -128,7 +128,7 @@ class TasksController extends ApiController {
         $t['list'] = [];
 
         $taskRepo = new TaskRepo($db);
-        $tasks = $taskRepo->findTasks($lists, $showCompleted, $tags, $search, $sort, $due, $searchOptions, 0, 0, $paginator, $hideSubtasks);
+        $tasks = $taskRepo->findTasks($lists, $showCompleted, $tags, $search, $sort, $due, $searchOptions, 0, 0, $paginator, $showSubtasks);
         foreach ($tasks as $task) {
             $t['list'][] = $this->taskPresenter()->toJsonApiArray($task);
         }
@@ -144,7 +144,7 @@ class TasksController extends ApiController {
             $t['pagination_limit'] = -1;
         }
 
-        if ( (_get('saveCompl') || _get('saveSort') || _get('saveHideSubTasks'))  && $this->access->haveWriteAccess($listId))
+        if ( (_get('saveCompl') || _get('saveSort') || _get('saveShowSubtasks'))  && $this->access->haveWriteAccess($listId))
         {
             if (!isset($listRepo))
                 $listRepo = new ListRepo($db);
@@ -155,8 +155,8 @@ class TasksController extends ApiController {
                 $list->setIsShowCompleted( $showCompleted === null );
             if (_get('saveSort'))
                 $list->setSort($sort);
-            if (_get('saveHideSubTasks'))
-                $list->setIsHideSubtasks($hideSubtasks);
+            if (_get('saveShowSubtasks'))
+                $list->setIsShowSubtasks($showSubtasks);
 
             if ($list instanceof AlltasksList)
                 $listRepo->updateAlltasksList($list);

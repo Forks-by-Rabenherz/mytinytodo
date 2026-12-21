@@ -166,7 +166,7 @@
     "list_rename": "Rename list",
     "list_delete": "Delete list",
     "list_showcompleted": "Show completed tasks",
-    "list_hidesubtasks": "Hide subtasks",
+    "list_showsubtasks": "Show sub-tasks",
     "list_clearcompleted": "Clear completed tasks",
     "taskedit_parent": "Parent task",
     "parent_none": "No parent",

@@ -46,7 +46,7 @@ class TaskRepo
     }
 
 
-    public function findTasks(array $lists, ?bool $compl, array $tags, string $search, int $sort, string $due = '', int $searchOptions = 0, int $filter = 0, int $limit = 0, ?TaskPaginator $paginator = null, bool $hideSubtasks = false)
+    public function findTasks(array $lists, ?bool $compl, array $tags, string $search, int $sort, string $due = '', int $searchOptions = 0, int $filter = 0, int $limit = 0, ?TaskPaginator $paginator = null, bool $showSubtasks = true)
     {
         $makeInts = function (array &$a) { foreach ($a as &$v) $v = (int)$v; };
         $sqlWhere = $sqlWhereListId = $sqlLimit = '';
@@ -179,8 +179,8 @@ class TaskRepo
         elseif ($filter == self::FILTER_EDITED)           $sqlWhere .= " AND d_edited > d_created";
         elseif ($filter == self::FILTER_OPEN_AND_EDITED)  $sqlWhere .= " AND compl=0 AND d_edited > d_created";
 
-        # hide subtasks if requested
-        if ($hideSubtasks) {
+        # hide subtasks if not requested to show them
+        if (!$showSubtasks) {
             $sqlWhere .= " AND todo.parent_id=0";
         }
 

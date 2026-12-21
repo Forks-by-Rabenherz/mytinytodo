@@ -43,7 +43,7 @@ const tabLists = {
         this._lists = {};
         this._length = 0;
         this._order = [];
-        this._alltasks = { id:-1, showCompl:0, hideSubtasks:0, sort:103, name:mtt.lang.get('alltasks') };
+        this._alltasks = { id:-1, showCompl:0, showSubtasks:1, sort:103, name:mtt.lang.get('alltasks') };
     },
     length() {
         return this._length;
@@ -1700,7 +1700,7 @@ function loadTasks(opts)
     if (!flag.canManageList) {
         opts.saveSort = 0;
         opts.saveCompl = 0;
-        opts.saveHideSubTasks = 0;
+        opts.saveShowSubtasks = 0;
     }
     if (opts.clearTasklist) {
         $('#tasklist').html('');
@@ -1728,8 +1728,8 @@ function loadTasks(opts)
         due: filter.due,
         saveCompl: opts.saveCompl,
         saveSort: opts.saveSort,
-        hideSubtasks: curList.hideSubtasks ? 1 : 0,
-        saveHideSubTasks: opts.saveHideSubTasks,
+        showSubtasks: curList.showSubtasks ? 1 : 0,
+        saveShowSubtasks: opts.saveShowSubtasks,
         limit: pagination.limit,
         page: pagination.page
     }, function(json){
@@ -2430,7 +2430,7 @@ function listMenuClick(el, menu)
         case 'btnExportICAL': return true;
         case 'btnRssFeed': return true;
         case 'btnShowCompleted': showCompletedToggle(); break;
-        case 'btnHideSubtasks': hideSubtasksToggle(); break;
+        case 'btnShowSubtasks': toggleSubtasks(); break;
         case 'btnClearCompleted': clearCompleted(); break;
     }
     return false;
@@ -3794,11 +3794,11 @@ function tabmenuOnListSelected(a)
     else {
         $('#btnShowCompleted').removeClass('mtt-item-checked');
     }
-    if (list.hideSubtasks) {
-        $('#btnHideSubtasks').addClass('mtt-item-checked');
+    if (list.showSubtasks) {
+        $('#btnShowSubtasks').addClass('mtt-item-checked');
     }
     else {
-        $('#btnHideSubtasks').removeClass('mtt-item-checked');
+        $('#btnShowSubtasks').removeClass('mtt-item-checked');
     }
     if (list.feedKey !== undefined && list.feedKey !== '') {
         $('#btnFeedKey').addClass('mtt-item-checked');
@@ -3831,15 +3831,15 @@ function showCompletedToggle()
     loadTasks({saveCompl:1});
 };
 
-function hideSubtasksToggle()
+function toggleSubtasks()
 {
-    const act = curList.hideSubtasks ? 0 : 1;
-    curList.hideSubtasks = tabLists.get(curList.id).hideSubtasks = act;
-    if (act)
-        $('#btnHideSubtasks').addClass('mtt-item-checked');
+    const show = !curList.showSubtasks;
+    curList.showSubtasks = tabLists.get(curList.id).showSubtasks = show ? 1 : 0;
+    if (show)
+        $('#btnShowSubtasks').addClass('mtt-item-checked');
     else
-        $('#btnHideSubtasks').removeClass('mtt-item-checked');
-    loadTasks({ saveHideSubTasks: flag.canManageList ? 1 : 0 });
+        $('#btnShowSubtasks').removeClass('mtt-item-checked');
+    loadTasks({ saveShowSubtasks: flag.canManageList ? 1 : 0 });
 };
 
 function clearCompleted()

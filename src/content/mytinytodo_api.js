@@ -111,10 +111,10 @@ MytinytodoAjaxApi.prototype = {
         if (params.searchOptions) q += '&so=' + encodeURIComponent(params.searchOptions);
         if (params.limit) q += '&limit=' + parseInt(params.limit);
         if (params.page)  q += '&page=' + parseInt(params.page);
-        if (params.hideSubtasks) q += '&hideSubtasks=1';
+        if (typeof params.showSubtasks !== 'undefined') q += '&showSubtasks=' + (params.showSubtasks ? 1 : 0);
         if (params.saveCompl && params.saveCompl != 0) q += '&saveCompl=1';
         if (params.saveSort && params.saveSort != 0) q += '&saveSort=1';
-        if (params.saveHideSubTasks && params.saveHideSubTasks != 0) q += '&saveHideSubTasks=1';
+        if (params.saveShowSubtasks && params.saveShowSubtasks != 0) q += '&saveShowSubtasks=1';
 
         $.getJSON(mytinytodo.apiUrl + endpoint + (mytinytodo.apiUrl.indexOf('?') > -1 ? '&' : '?') +
             'list='+params.list+'&compl='+params.compl+'&sort='+params.sort+q,

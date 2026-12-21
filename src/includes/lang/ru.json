@@ -166,7 +166,7 @@
     "list_rename": "Переименовать список",
     "list_delete": "Удалить список",
     "list_showcompleted": "Показать завершенные задачи",
-    "list_hidesubtasks": "Скрыть подзадачи",
+    "list_showsubtasks": "Показать подзадачи",
     "list_clearcompleted": "Удалить завершенные задачи",
     "taskedit_parent": "Родительская задача",
     "parent_none": "Нет родителя",
