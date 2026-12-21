@@ -151,6 +151,20 @@ $().ready(function(){
 </div>
 </form>
 
+<div id="taskedit_subtasks_block" class="form-row mtt-inedit">
+  <div class="h"><?php _e('subtasks');?> <span id="taskedit_subtasks_count"></span></div>
+  <div id="taskedit_subtasks_area">
+    <ul id="taskedit_subtasks_list"></ul>
+    <button type="button" id="taskedit_addsubtask_btn" class="mtt-menu-button"><span class="title"><?php _e('cmenu_addsubtask');?></span> <span class="arrdown2"></span></button>
+  </div>
+  <div id="addsubtaskmenucontainer" class="mtt-menu-container" style="display:none">
+    <ul>
+      <li id="subtaskmenu_existing"><?php _e('subtask_add_existing');?></li>
+      <li id="subtaskmenu_new"><?php _e('subtask_create_new');?></li>
+    </ul>
+  </div>
+</div>
+
 </div>
 <!-- end of page_taskedit -->
 
@@ -275,7 +289,6 @@ $().ready(function(){
 <div id="taskcontextcontainer" class="mtt-menu-container" style="display:none">
 <ul>
   <li id="cmenu_edit"><b><?php _e('action_edit');?></b></li>
-  <li id="cmenu_addsubtask"><?php _e('cmenu_addsubtask');?></li>
   <li id="cmenu_prio" class="mtt-menu-indicator" submenu="cmenupriocontainer"><div class="submenu-icon"></div><?php _e('action_priority');?></li>
   <li id="cmenu_move" class="mtt-menu-indicator" submenu="cmenulistscontainer"><div class="submenu-icon"></div><?php _e('action_move');?></li>
   <li id="cmenu_copy_link"><a href="#"><?php _e('action_copy_link');?></a></li>
@@ -290,6 +303,22 @@ $().ready(function(){
   <li id="cmenu_prio:0"><div class="menu-icon"></div>&plusmn;0</li>
   <li id="cmenu_prio:-1"><div class="menu-icon"></div>&minus;1</li>
 </ul>
+</div>
+
+<div id="subtaskcontextcontainer" class="mtt-menu-container" style="display:none">
+<ul>
+  <li id="subtaskitem_copy_link"><?php _e('action_copy_link');?></li>
+  <li id="subtaskitem_remove"><?php _e('subtask_remove');?></li>
+</ul>
+</div>
+
+<div id="attachsubtaskcontainer" class="mtt-menu-container" style="display:none">
+  <div class="actions">
+    <div class="filterbar">
+      <input type="text" class="form-input" id="attachsubtaskSearch" autocomplete="off" placeholder="<?php _e('subtask_search_placeholder');?>">
+    </div>
+  </div>
+  <ul id="attachsubtaskcontent"></ul>
 </div>
 
 <div id="cmenulistscontainer" class="mtt-menu-container" style="display:none">

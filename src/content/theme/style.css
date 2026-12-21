@@ -1156,6 +1156,47 @@ textarea.form-input.inmax {
 }
 #taskedit_info { font-size:1rem; font-weight:normal; color:var(--color-text-reduced2); margin-bottom:6px; }
 #taskedit_info > div { margin-top:6px; }
+#taskedit_subtasks_count { font-weight: normal; margin-left: 4px; }
+#taskedit_subtasks_area {
+  box-sizing: border-box;
+  min-height: 2.2rem;
+  padding: 10px;
+  overflow: auto;
+  width:100%;
+  border: 1px solid var(--color-border-default);
+  background-color: var(--color-input-bg);
+  border-radius: 2px;
+}
+#taskedit_subtasks_list { list-style: none; margin: 0; padding: 0; }
+#taskedit_subtasks_list li.task-subtask-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 2px 0;
+}
+#taskedit_subtasks_list li.task-subtask-row input { margin-top: 0.25em; }
+#taskedit_subtasks_list li.task-subtask-row .task-subtask-title { flex-grow: 1; }
+#taskedit_subtasks_list li.task-subtask-row .task-actions { flex: 0 0 1rem; margin-left: auto; }
+#taskedit_subtasks_list li.task-subtask-row:hover .taskactionbtn { visibility: visible; }
+#taskedit_subtasks_list li.task-subtask-row.task-completed .task-subtask-title {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+#taskedit_addsubtask_btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 4rem;
+  padding: 4px 6px;
+  margin: 6px 0 0 0;
+  background-color: var(--color-submit);
+  border: 1px solid var(--color-border-default);
+  border-radius: 3px;
+}
+#taskedit_addsubtask_btn:hover,
+#taskedit_addsubtask_btn.mtt-menu-button-active {
+  background-color: var(--color-submit-hover);
+}
 
 #page_taskviewer h1 {
   display: flex;
@@ -1257,29 +1298,66 @@ textarea.form-input.inmax {
 #tagcloudbtn, #seltaskstagsbtn {
   margin-left: 0.5em;
 }
-#seltaskstagscontainer {
+#seltaskstagscontainer,
+#attachsubtaskcontainer {
   min-width: 12rem;
   max-width: min(40rem, 90vw);
 }
-#seltaskstagscontainer > ul {
+#seltaskstagscontainer > ul,
+#attachsubtaskcontainer > ul {
   max-height: 70vh;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-#seltaskstagscontainer .actions {
+#seltaskstagscontainer .actions,
+#attachsubtaskcontainer .actions {
   display: flex;
   align-items: center;
   border-bottom: 1px solid var(--color-menu-border);
   padding: 5px;
 }
-#seltaskstagscontainer .filterbar {
+#seltaskstagscontainer .filterbar,
+#attachsubtaskcontainer .filterbar {
   flex-grow: 1;
   text-align: center;
 }
-#seltaskstagsSearch {
+#seltaskstagsSearch,
+#attachsubtaskSearch {
   /*margin-left: 0.5rem;*/
   width:100%;
   box-sizing: border-box;
+}
+#attachsubtaskcontainer {
+  min-width: min(400px, 90vw);
+  box-sizing: border-box;
+}
+#attachsubtaskcontent {
+  min-height: min(13rem, 70vh);
+}
+#attachsubtaskcontent li {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  line-height: 1.25rem;
+  padding-top: 0.35rem;
+  padding-bottom: 0.35rem;
+}
+#attachsubtaskcontent li::after {
+  content: '';
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  bottom: 0;
+  border-bottom: 1px solid var(--color-menu-border);
+}
+#attachsubtaskcontent li:last-child::after,
+#attachsubtaskcontent li.mtt-item-disabled::after {
+  display: none;
+}
+#attachsubtaskcontent li:hover::after,
+#attachsubtaskcontent li.mtt-menu-item-active::after {
+  display: none;
 }
 #seltaskstagsAllLists:disabled + label {
   opacity: 0.6;

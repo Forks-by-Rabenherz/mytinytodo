@@ -264,6 +264,41 @@ class TaskRepo
     }
 
     /**
+     * Get direct subtasks of the task ordered like tasks: open first, then by manual order.
+     * @param int $taskId
+     * @return Task[]
+     */
+    public function findSubtasks(int $taskId): array
+    {
+        $groupConcat = '';
+        if ($this->db::DBTYPE == DBConnection::DBTYPE_POSTGRES) {
+            $groupConcat = "array_to_string(array_agg(tags.id), ',') AS tags_ids, string_agg(tags.name, ',') AS tags";
+        }
+        else {
+            $groupConcat = "GROUP_CONCAT(tags.id) AS tags_ids, GROUP_CONCAT(tags.name) AS tags";
+        }
+        $q = $this->db->dq("
+            SELECT todo.*, lists.name AS list_name, users.username AS author_username, tags_agg.tags_ids as tags_ids, tags_agg.tags as tags
+            FROM {$this->db->prefix}todolist AS todo
+            INNER JOIN {$this->db->prefix}lists AS lists ON todo.list_id = lists.id
+            LEFT JOIN {$this->db->prefix}users AS users ON todo.author_id = users.id
+            LEFT JOIN (
+                SELECT t2t.task_id, $groupConcat
+                FROM {$this->db->prefix}tag2task AS t2t
+                INNER JOIN {$this->db->prefix}tags AS tags ON t2t.tag_id = tags.id
+                GROUP BY t2t.task_id
+            ) AS tags_agg ON todo.id = tags_agg.task_id
+            WHERE todo.parent_id = ?
+            ORDER BY todo.compl ASC, todo.ow ASC, todo.id ASC
+        ", [$taskId]);
+        $a = [];
+        while ($r = $q->fetchAssoc()) {
+            $a[] = Task::fromArray($r);
+        }
+        return $a;
+    }
+
+    /**
      * Fill subtasks counters for the given tasks.
      * Counts direct children only, for all subtasks independently of any filters.
      * @param Task[] $tasks
@@ -308,35 +343,43 @@ class TaskRepo
     }
 
     /**
-     * Suggest root tasks of the list for parent selection (autocomplete).
-     * Matches title prefix and, when the query is numeric, task id as well.
+     * Suggest root tasks of the list (autocomplete for parent/child selection).
+     * Matches title substring and, when the query is numeric, task id as well.
+     * When $withoutSubtasks is true, only tasks without subtasks are returned
+     * (tasks which can be attached as a subtask).
      * @param int $listId
-     * @param string $prefix
+     * @param string $query
      * @param int $excludeId Exclude this task id from results
      * @param int $limit
+     * @param bool $withoutSubtasks
      * @return array<int, array{id: int, title: string}>
      */
-    public function suggestRootTasks(int $listId, string $prefix, int $excludeId = 0, int $limit = 8): array
+    public function suggestTasks(int $listId, string $query, int $excludeId = 0, int $limit = 8,
+                                 bool $withoutSubtasks = false): array
     {
         if ($limit < 1) {
             $limit = 8;
         }
-        $prefix = trim($prefix);
+        $query = trim($query);
         $sqlWhere = 'todo.list_id = ? AND todo.parent_id = 0';
         $values = [$listId];
         if ($excludeId > 0) {
             $sqlWhere .= ' AND todo.id <> ?';
             $values[] = $excludeId;
         }
+        if ($withoutSubtasks) {
+            $sqlWhere .= " AND NOT EXISTS (SELECT 1 FROM {$this->db->prefix}todolist AS child"
+                . " WHERE child.parent_id = todo.id)";
+        }
         $idMatch = 0;
-        if ($prefix !== '') {
-            if (preg_match('/^\d+$/', $prefix)) {
-                $idMatch = (int)$prefix;
-                $sqlWhere .= ' AND (' . $this->db->aiciLike('title', '%s%%', $prefix) . ' OR todo.id = ?)';
+        if ($query !== '') {
+            if (preg_match('/^\d+$/', $query)) {
+                $idMatch = (int)$query;
+                $sqlWhere .= ' AND (' . $this->db->aiciLike('title', '%%%s%%', $query) . ' OR todo.id = ?)';
                 $values[] = $idMatch;
             }
             else {
-                $sqlWhere .= ' AND ' . $this->db->aiciLike('title', '%s%%', $prefix);
+                $sqlWhere .= ' AND ' . $this->db->aiciLike('title', '%%%s%%', $query);
             }
         }
         $collate = '';

@@ -188,6 +188,7 @@ const mtt = window.mytinytodo = {
         newTaskCounter: 0,
         searchTags: 0,
         searchSelTasksTags: 0,
+        searchAttachSubtasks: 0,
     },
 
     lang: {
@@ -793,6 +794,84 @@ const mtt = window.mytinytodo = {
         $('#editparent').on('focus', function(){
             $(this).autocomplete('search', $(this).val());
         });
+        $('#editparent').on('input', function(){
+            updateEditorSubtasksVisibility();
+        });
+
+        $('#attachsubtaskSearch').keyup(function(event){
+            if (event.keyCode == 27) return;
+            clearTimeout(mtt.timers.searchAttachSubtasks);
+            mtt.timers.searchAttachSubtasks = setTimeout(function(){
+                loadAttachSubtasks(document.getElementById('attachsubtaskSearch').value);
+            }, 300);
+        })
+        .keydown(function(event){
+            if (event.keyCode == 27) {
+                if (this.value === '') return; // allow to close the menu
+                this.value = '';
+                clearTimeout(mtt.timers.searchAttachSubtasks);
+                loadAttachSubtasks('');
+                return false;
+            }
+        });
+
+        $('#attachsubtaskcontent').on('click', 'li[data-task-id]', function(event){
+            if ($(this).is('.mtt-item-disabled')) {
+                return false;
+            }
+            const subtaskId = parseInt(this.dataset.taskId, 10);
+            const form = document.getElementById('taskedit_form');
+            const parentId = parseInt(form.id.value) || 0;
+            if (!subtaskId || !parentId) {
+                return false;
+            }
+            const $item = $(this);
+            $item.addClass('mtt-item-disabled');
+            mtt.db.request('setTaskParent', {id: subtaskId, parentId: parentId}, function(json){
+                if (!json || !json.total) {
+                    $item.removeClass('mtt-item-disabled');
+                    if (json && json.error) flashError(json.error);
+                    loadAttachSubtasks(document.getElementById('attachsubtaskSearch').value || '');
+                    return;
+                }
+                if (mtt.menus.attachSubtasks) mtt.menus.attachSubtasks.close();
+                loadEditorSubtasks(parentId);
+                loadTasks({ isPagination: 1 });
+            });
+            return false;
+        });
+
+        $('#taskedit_addsubtask_btn').on('click', function(){
+            if (!mtt.menus.subtaskMenu) {
+                mtt.menus.subtaskMenu = new mttMenu('addsubtaskmenucontainer', { onclick: addSubtaskMenuClick });
+            }
+            mtt.menus.subtaskMenu.show(this);
+            return false;
+        });
+
+        $('#taskedit_subtasks_list').on('click', '.taskactionbtn', function(){
+            const subtaskId = parseInt($(this).closest('li').attr('data-id')) || 0;
+            if (!subtaskId) return false;
+            openSubtaskItemMenu(this, subtaskId);
+            return false;
+        });
+
+        $('#taskedit_subtasks_list').on('change', 'input.mtt-subtask-complete', function(){
+            const $li = $(this).closest('li');
+            const subtaskId = parseInt($li.attr('data-id')) || 0;
+            if (!subtaskId) return;
+            const compl = this.checked ? 1 : 0;
+            mtt.db.request('completeTask', {id: subtaskId, compl: compl}, function(json){
+                const parentId = parseInt(document.getElementById('taskedit_form').id.value) || 0;
+                if (!json || !json.total) {
+                    if (json && json.error) flashError(json.error);
+                    loadEditorSubtasks(parentId);
+                    return;
+                }
+                loadEditorSubtasks(parentId);
+                loadTasks({ isPagination: 1 });
+            });
+        });
 
         $('#taskedit_form').find('select,input,textarea').bind('change keypress', function(){
             flag.editFormChanged = true;
@@ -1268,6 +1347,12 @@ const mtt = window.mytinytodo = {
     pageBack: function(clicked)
     {
         removeAllFlashMessages();
+        if (this.pages.current && this.pages.current.page == 'taskedit') {
+            clearEditSubtasksList();
+            if (mtt.menus.attachSubtasks) {
+                mtt.menus.attachSubtasks.close();
+            }
+        }
         $(document).off('keydown.mttback');
         // If clicked on back button in settings or taskviewer we'll use history navigation
         if ( clicked && this.pages.current && this.pages.prev.length > 0 &&
@@ -1792,7 +1877,7 @@ function prepareSubtaskCount(item)
         return '';
     }
     const completed = parseInt(item.subtasksCompleted) || 0;
-    return '<span class="task-subtasks">' + completed + '/' + total + '</span>';
+    return '<span class="task-subtasks">' + completed + ' / ' + total + '</span>';
 };
 mtt.prepareSubtaskCount = prepareSubtaskCount;
 
@@ -2467,6 +2552,10 @@ function editTask(id)
     }
     showEditForm();
     $('#taskedit_parent_row').toggle(flag.canManageList && !item.subtasksTotal);
+    updateEditorSubtasksVisibility();
+    if (parentId === 0) {
+        loadEditorSubtasks(parseInt(item.id) || 0);
+    }
     return false;
 };
 
@@ -2480,6 +2569,27 @@ function clearEditForm()
     form.prio.value = '0';
     form.id.value = '';
     form.parentId.value = '';
+    clearEditSubtasksList();
+};
+
+function clearEditSubtasksList()
+{
+    $('#taskedit_subtasks_list').html('');
+    $('#taskedit_subtasks_count').text('');
+};
+
+function isAnyMenuOpen()
+{
+    if (!mtt.menus) {
+        return false;
+    }
+    for (const key in mtt.menus) {
+        const menu = mtt.menus[key];
+        if (menu && menu.isOpen) {
+            return true;
+        }
+    }
+    return false;
 };
 
 function getNewTaskListId()
@@ -2487,15 +2597,19 @@ function getNewTaskListId()
     return flag.addTaskListId || curList.id;
 };
 
-function showEditForm(isAdd, listId)
+function showEditForm(isAdd, listId, replaceCurrent)
 {
     if (isAdd && !flag.canCreateTasks)
         return false;
     flag.addTaskListId = listId || null;
     switchSelectTasksMode(false);
+    clearEditSubtasksList();
     let form = document.getElementById('taskedit_form');
     $('#taskedit_prio_row,#taskedit_duedate_row,#taskedit_tags_row,#taskedit_parent_row').toggle(flag.canManageList);
     $("#editparent").autocomplete('close');
+    if (mtt.menus.attachSubtasks) {
+        mtt.menus.attachSubtasks.close();
+    }
     if (isAdd)
     {
         clearEditForm();
@@ -2525,6 +2639,10 @@ function showEditForm(isAdd, listId)
                 // Esc was handled by a widget (autocomplete, datepicker)
                 return;
             }
+            if (isAnyMenuOpen()) {
+                // Esc will be handled by mttMenu
+                return;
+            }
             mtt.pageBack(true);
         }
     });
@@ -2532,7 +2650,9 @@ function showEditForm(isAdd, listId)
     flag.editFormChanged = false;
     toggleNotePreview(0);
     $('#taskedit_note_preview').empty();
-    mtt.pageSet('taskedit');
+    if (!replaceCurrent) {
+        mtt.pageSet('taskedit');
+    }
     toggleEditAllTags(flag.showAllTagsInEditor);
     if (isAdd) form.elements.task.focus();
 };
@@ -3018,6 +3138,9 @@ class mttMenu
         if (!this.options.hasOwnProperty('alignRight')) {
             this.options.alignRight = false;
         }
+        if (!this.options.hasOwnProperty('showAbove')) {
+            this.options.showAbove = false;
+        }
         if (!this.options.hasOwnProperty('adjustWidth')) {
             this.options.adjustWidth = true;
         }
@@ -3145,6 +3268,7 @@ class mttMenu
         $(this.caller).removeClass('mtt-menu-button-active');
         $(document).off('mousedown.mttmenu');
         $(document).off('keydown.mttmenu');
+        $(window).off('resize.mttmenu');
 
         // onClose trigger
         if(this.options.onClose && this.options.onClose.call) {
@@ -3187,8 +3311,18 @@ class mttMenu
         this.$container.width( Math.ceil(this.$container.width()) );
 
         $caller.addClass('mtt-menu-button-active');
+        this.position(caller);
+        $(document).on('mousedown.mttmenu', (e) => this.close(e));
+        $(window).off('resize.mttmenu').on('resize.mttmenu', () => this.reposition());
+        this.isOpen = true;
+    }
+
+    position(caller)
+    {
+        const $caller = $(caller);
         const offset = $caller.offset();
         const containerWidth = this.$container.outerWidth(true);
+        const containerHeight = this.$container.outerHeight(true);
         const alignRight = this.options.isRTL ^ this.options.alignRight; //alignRight is not for submenu
 
         const x2 = $(window).width() + $(document).scrollLeft() - containerWidth - 1; // TODO: rtl?
@@ -3203,13 +3337,31 @@ class mttMenu
             this.$container.addClass('mtt-left-adjusted');
         }
 
-        let y = offset.top + caller.offsetHeight - 1;
-        if (y + this.$container.outerHeight(true) > $(window).height() + $(document).scrollTop()) y = offset.top - this.$container.outerHeight();
-        if (y < 0) y = 0;
+        const viewportBottom = $(window).height() + $(document).scrollTop();
+        let y;
+        if (this.options.showAbove) {
+            y = offset.top - containerHeight;
+            if (y < 0) {
+                // Not enough space above: fallback below if it fits, otherwise clamp to top
+                const belowY = offset.top + caller.offsetHeight - 1;
+                y = (belowY + containerHeight <= viewportBottom) ? belowY : 0;
+            }
+        }
+        else {
+            y = offset.top + caller.offsetHeight - 1;
+            if (y + containerHeight > viewportBottom) y = offset.top - containerHeight;
+            if (y < 0) y = 0;
+        }
 
         this.$container.css({ position: 'absolute', top: y, left: x, width:this.$container.width() /*, 'min-width': $caller.width()*/ }).show();
-        $(document).on('mousedown.mttmenu', (e) => this.close(e));
-        this.isOpen = true;
+    }
+
+    reposition()
+    {
+        if (!this.isOpen || !this.caller) {
+            return;
+        }
+        this.position(this.caller);
     }
 
     showSub()
@@ -3313,7 +3465,6 @@ function taskContextMenu(el, id)
             $('#taskrow_'+taskId).addClass('menu-active');
             $('#cmenu_copy_link a').attr('href', mtt.urlForTask(taskId));
             $('#cmenu_prio, #cmenu_delete').toggle(flag.canManageList);
-            $('#cmenu_addsubtask').toggle(flag.canManageList && !!task && task.parentId == 0);
             $('#cmenu_move').toggle(flag.canManageList && !!task && task.parentId == 0 && !task.subtasksTotal);
             $('#cmenupriocontainer li').removeClass('mtt-item-checked');
             $('#cmenu_prio\\:'+ taskList[taskId].prio).addClass('mtt-item-checked');
@@ -3339,7 +3490,6 @@ function taskContextClick(el, menu)
     }
     switch(id) {
         case 'cmenu_edit': editTask(taskId); break;
-        case 'cmenu_addsubtask': addSubtask(taskId); break;
         /*case 'cmenu_note': toggleTaskNote(taskId); break;*/
         case 'cmenu_copy_link': copyTaskLink(taskId); break;
         case 'cmenu_delete': deleteTask(taskId); break;
@@ -3350,15 +3500,165 @@ function taskContextClick(el, menu)
     }
 };
 
-function addSubtask(parentId)
+function updateEditorSubtasksVisibility()
 {
-    const parent = taskList[parentId];
-    if (!parent || !flag.canManageList || !flag.canCreateTasks || parent.parentId != 0)
-        return false;
-    showEditForm(true, parent.listId);
     const form = document.getElementById('taskedit_form');
-    form.parentId.value = parent.id;
+    const taskId = parseInt(form.id.value) || 0;
+    const task = taskId ? taskList[taskId] : null;
+    const canShow = !!task && flag.canManageList && !task.parentId && !(form.parentId.value || '').trim();
+    $('#taskedit_subtasks_block').toggle(canShow);
+};
+
+function loadEditorSubtasks(taskId)
+{
+    if (!taskId) return;
+    const form = document.getElementById('taskedit_form');
+    mtt.db.request('getSubtasks', {id: taskId}, function(json) {
+        if (mtt.pages.curPageId() !== 'taskedit') return;
+        if (!form.id.value || parseInt(form.id.value) !== taskId) return;
+        renderEditorSubtasks(json && json.list ? json.list : []);
+    });
+};
+
+function renderEditorSubtasks(items)
+{
+    const $list = $('#taskedit_subtasks_list');
+    $list.html('');
+    let completed = 0;
+    items.forEach(function(item) {
+        if (item.compl) completed++;
+        const $cb = $('<input type="checkbox" class="mtt-subtask-complete">').prop('checked', !!item.compl);
+        const $title = $('<span class="task-subtask-title"></span>').html(item.title);
+        const $actions = $('<div class="task-actions"><div class="taskactionbtn"></div></div>');
+        const $li = $('<li class="task-subtask-row"></li>')
+            .attr('data-id', item.id)
+            .append($cb)
+            .append($title)
+            .append($actions);
+        if (item.compl) $li.addClass('task-completed');
+        $list.append($li);
+    });
+    $('#taskedit_subtasks_count').text(completed + ' / ' + items.length);
+};
+
+function openAttachSubtaskMenu()
+{
+    const caller = document.getElementById('taskedit_addsubtask_btn');
+    if (!mtt.menus.attachSubtasks) {
+        mtt.menus.attachSubtasks = new mttMenu('attachsubtaskcontainer', {
+            beforeShow: function() {
+                const search = document.getElementById('attachsubtaskSearch');
+                if (search) search.value = '';
+                loadAttachSubtasks('');
+            },
+            showAbove: true
+        });
+    }
+    mtt.menus.attachSubtasks.show(caller);
+};
+
+function loadAttachSubtasks(q)
+{
+    const form = document.getElementById('taskedit_form');
+    const taskId = parseInt(form.id.value) || 0;
+    const task = taskId ? taskList[taskId] : null;
+    if (!task) {
+        renderAttachSubtasks([]);
+        return;
+    }
+    mtt.db.request('suggestChild', {list:task.listId, q:q, exclude:taskId}, function(json){
+        if (!mtt.menus.attachSubtasks || !mtt.menus.attachSubtasks.isOpen) return;
+        renderAttachSubtasks(json && json.list ? json.list : []);
+    });
+};
+
+function renderAttachSubtasks(items)
+{
+    let content = '';
+    for (const item of items) {
+        // item.title is escaped with htmlspecialchars()
+        content += `<li data-task-id="${parseInt(item.id, 10)}"><div class="menu-icon"></div>#${parseInt(item.id, 10)} ${item.title}</li>`;
+    }
+    if (content === '') {
+        content = `<li class="mtt-item-disabled">${mtt.lang.get('noTasks')}</li>`;
+    }
+    $('#attachsubtaskcontent').html(content);
+    if (mtt.menus.attachSubtasks && mtt.menus.attachSubtasks.isOpen) {
+        mtt.menus.attachSubtasks.reposition();
+    }
+};
+
+function openSubtaskItemMenu(el, subtaskId)
+{
+    if (!mtt.menus.subtaskItemMenu) {
+        mtt.menus.subtaskItemMenu = new mttMenu('subtaskcontextcontainer', {
+            onclick: subtaskItemMenuClick,
+            alignRight: true
+        });
+    }
+    mtt.menus.subtaskItemMenu.tag = subtaskId;
+    mtt.menus.subtaskItemMenu.show(el);
+};
+
+function subtaskItemMenuClick(el, menu)
+{
+    if (!el.id) return;
+    const subtaskId = parseInt(menu.tag) || 0;
+    switch (el.id) {
+        case 'subtaskitem_copy_link':
+            if (subtaskId) copyTaskLink(subtaskId);
+            break;
+        case 'subtaskitem_remove':
+            if (subtaskId) detachSubtask(subtaskId);
+            break;
+    }
     return false;
+};
+
+function detachSubtask(subtaskId)
+{
+    const form = document.getElementById('taskedit_form');
+    const parentId = parseInt(form.id.value) || 0;
+    mtt.db.request('setTaskParent', {id: subtaskId, parentId: 0}, function(json) {
+        if (!json || !json.total) {
+            if (json && json.error) flashError(json.error);
+            return;
+        }
+        loadEditorSubtasks(parentId);
+        loadTasks({ isPagination: 1 });
+    });
+};
+
+function addSubtaskMenuClick(el, menu)
+{
+    if (!el.id) return;
+    switch (el.id) {
+        case 'subtaskmenu_existing':
+            // Open after the current menu is closed
+            setTimeout(function(){ openAttachSubtaskMenu(); }, 0);
+            break;
+        case 'subtaskmenu_new':
+            createSubtaskFromEditor();
+            break;
+    }
+    return false;
+};
+
+function createSubtaskFromEditor()
+{
+    const form = document.getElementById('taskedit_form');
+    const parentId = parseInt(form.id.value) || 0;
+    const parent = parentId ? taskList[parentId] : null;
+    if (!parent || !flag.canManageList || !flag.canCreateTasks) return;
+    const go = function() {
+        showEditForm(true, parent.listId, true);
+        document.getElementById('taskedit_form').parentId.value = parent.id;
+    };
+    if (flag.editFormChanged) {
+        mttConfirm(mtt.lang.get('confirmLeave'), function(){ go(); });
+        return;
+    }
+    go();
 };
 
 function copyTaskLink(id)

@@ -139,6 +139,7 @@ class Lang
             'noPublicLists',
             'welcome',
             'noTags',
+            'noTasks',
             'withoutTags',
             'withAnyTag',
             'addList',

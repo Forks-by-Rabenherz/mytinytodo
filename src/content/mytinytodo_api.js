@@ -273,6 +273,35 @@ MytinytodoAjaxApi.prototype = {
         $.getJSON(mytinytodo.apiUrl + 'tasks/suggestParent', query, callback);
     },
 
+    suggestChild(params, callback) {
+        const query = {
+            list: params.list,
+            q: params.q
+        };
+        if (params.exclude) query.exclude = params.exclude;
+        $.getJSON(mytinytodo.apiUrl + 'tasks/suggestChild', query, callback);
+    },
+
+    getSubtasks(params, callback) {
+        $.getJSON(mytinytodo.apiUrl + 'tasks/' + encodeURIComponent(params.id) + '/subtasks', callback);
+    },
+
+    setTaskParent(params, callback) {
+        const data = {
+            action: 'parent',
+            parentId: params.parentId
+        };
+        if (!this.useREST) data['_method'] = 'PUT';
+        $.ajax({
+            url: mytinytodo.apiUrl + 'tasks/' + encodeURIComponent(params.id),
+            method: this.useREST ? 'PUT' : 'POST',
+            contentType : 'application/json',
+            data: JSON.stringify(data),
+            success: callback,
+            dataType: 'json'
+        });
+    },
+
     suggestTags(params, callback) {
         const username = params.username || mytinytodo.options.username;
         $.getJSON(mytinytodo.apiUrl + 'user/' + encodeURIComponent(username) +

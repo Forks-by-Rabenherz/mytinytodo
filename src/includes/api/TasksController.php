@@ -492,6 +492,33 @@ class TasksController extends ApiController {
     }
 
     /**
+     * Get direct subtasks of the task
+     * @param mixed $id
+     * @return void
+     * @throws Exception
+     */
+    function getSubtasks($id): void
+    {
+        $id = (int)$id;
+        $repo = new TaskRepo(DBConnection::instance());
+        $task = $repo->findTaskById($id);
+        if (!$task) {
+            $this->response->errorJsonContent(__("taskNotFound"), 404);
+            return;
+        }
+        $this->access->checkReadAccess($task->listId);
+        $list = [];
+        foreach ($repo->findSubtasks($id) as $subtask) {
+            $list[] = $this->taskPresenter()->toJsonApiArray($subtask);
+        }
+        $this->response->data = [
+            'ok' => true,
+            'total' => count($list),
+            'list' => $list,
+        ];
+    }
+
+    /**
      * Edit some properties of Task
      * @param mixed $id
      * @return void
@@ -527,6 +554,10 @@ class TasksController extends ApiController {
             case 'priority':
                 if (!$isOwner) throw new AccessDeniedException();
                 $this->response->data = $this->priorityTask($task);
+                break;
+            case 'parent':
+                if (!$isOwner) throw new AccessDeniedException();
+                $this->response->data = $this->setTaskParent($task);
                 break;
             case 'delete':
                 if (!$isOwner) throw new AccessDeniedException();
@@ -610,25 +641,66 @@ class TasksController extends ApiController {
 
     /**
      * Suggest root tasks of the list for parent selection (autocomplete).
-     * Query params: list (required, real list), q (title prefix or task id), exclude (task id to exclude).
+     * Query params: list (required, real list), q (title substring or task id), exclude (task id to exclude).
      * @return void
      * @throws Exception
      */
     function getParentSuggestions(): void
     {
+        $listId = $this->suggestionsListId();
+        if ($listId === 0) {
+            return;
+        }
+        $q = trim((string)_get('q'));
+        $excludeId = (int)_get('exclude');
+        $tasks = (new TaskRepo(DBConnection::instance()))->suggestTasks($listId, $q, $excludeId, 8);
+        $this->response->data = $this->formatTaskSuggestions($tasks);
+    }
+
+    /**
+     * Suggest existing tasks that can be attached as subtasks of the edited task
+     * (root tasks of the list without subtasks).
+     * Query params: list (required, real list), q (title substring or task id), exclude (task id to exclude).
+     * @return void
+     * @throws Exception
+     */
+    function getChildSuggestions(): void
+    {
+        $listId = $this->suggestionsListId();
+        if ($listId === 0) {
+            return;
+        }
+        $q = trim((string)_get('q'));
+        $excludeId = (int)_get('exclude');
+        $tasks = (new TaskRepo(DBConnection::instance()))->suggestTasks($listId, $q, $excludeId, 8, true);
+        $this->response->data = $this->formatTaskSuggestions($tasks);
+    }
+
+    /**
+     * Resolve real list for task suggestions. Only list owner is allowed.
+     * @return int
+     * @throws Exception
+     */
+    private function suggestionsListId(): int
+    {
         $listId = (int)_get('list');
         if ($listId <= 0) {
             $this->response->errorJsonContent(__("listNotFound"), 404);
-            return;
+            return 0;
         }
         $list = $this->access->checkAndGetListForRead($listId);
         if (!$this->access->canWriteToList($list)) {
             throw new AccessDeniedException();
         }
-        $q = trim((string)_get('q'));
-        $excludeId = (int)_get('exclude');
-        $tasks = (new TaskRepo(DBConnection::instance()))->suggestRootTasks($listId, $q, $excludeId, 8);
+        return $listId;
+    }
 
+    /**
+     * @param array<int, array{id: int, title: string}> $tasks
+     * @return array{ok: bool, total: int, list: array<int, array{id: int, title: string, titleText: string}>}
+     */
+    private function formatTaskSuggestions(array $tasks): array
+    {
         $items = [];
         foreach ($tasks as $task) {
             $items[] = [
@@ -637,7 +709,7 @@ class TasksController extends ApiController {
                 'titleText' => $task['title'],
             ];
         }
-        $this->response->data = [
+        return [
             'ok' => true,
             'total' => count($items),
             'list' => $items,
@@ -1000,6 +1072,31 @@ class TasksController extends ApiController {
         ];
     }
 
+
+    /**
+     * Change only the parent of the task (attach as subtask or detach with parentId = 0).
+     * @param Task $task
+     * @return array|null
+     */
+    private function setTaskParent(Task $task): ?array
+    {
+        $task->setParentId($this->parseParentId());
+        $repo = new TaskRepo(DBConnection::instance());
+        try {
+            $repo->updateTaskProperties($task);
+        } catch (InvalidArgumentException $e) {
+            return $this->invalidParentResult();
+        }
+        MTTNotificationCenter::postNotification(MTTNotification::didEditTask, [
+            'property' => 'parentId',
+            'task' => $task,
+        ]);
+        return [
+            'ok' => true,
+            'total' => 1,
+            'list' => [ $this->taskPresenter()->toJsonApiArray($task) ],
+        ];
+    }
 
     private function completeTask(Task $task): ?array
     {
