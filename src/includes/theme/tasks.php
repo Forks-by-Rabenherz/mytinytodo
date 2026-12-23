@@ -179,6 +179,10 @@ $().ready(function(){
     <div class="left">
       <div class="no-note"><?php _e('no_note'); ?></div>
       <div class="task-note markdown-note"></div>
+      <div id="taskviewer_subtasks_block" class="taskviewer-subtasks">
+        <div class="h"><?php _e('subtasks');?> <span id="taskviewer_subtasks_count"></span></div>
+        <ul id="taskviewer_subtasks_list"></ul>
+      </div>
     </div>
     <div class="right">
       <div class="property prio"><?php _e('priority');?>: <span class="content"></span> </div>

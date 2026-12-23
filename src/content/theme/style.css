@@ -1167,20 +1167,54 @@ textarea.form-input.inmax {
   background-color: var(--color-input-bg);
   border-radius: 2px;
 }
-#taskedit_subtasks_list { list-style: none; margin: 0; padding: 0; }
-#taskedit_subtasks_list li.task-subtask-row {
+#taskedit_subtasks_list, #taskviewer_subtasks_list { list-style: none; margin: 0; padding: 0; }
+#taskedit_subtasks_list li.task-subtask-row,
+#taskviewer_subtasks_list li.task-subtask-row {
   display: flex;
   align-items: flex-start;
   gap: 6px;
   padding: 2px 0;
 }
-#taskedit_subtasks_list li.task-subtask-row input { margin-top: 0.25em; }
-#taskedit_subtasks_list li.task-subtask-row .task-subtask-title { flex-grow: 1; }
-#taskedit_subtasks_list li.task-subtask-row .task-actions { flex: 0 0 1rem; margin-left: auto; }
-#taskedit_subtasks_list li.task-subtask-row:hover .taskactionbtn { visibility: visible; }
-#taskedit_subtasks_list li.task-subtask-row.task-completed .task-subtask-title {
+#taskedit_subtasks_list li.task-subtask-row input,
+#taskviewer_subtasks_list li.task-subtask-row input { margin-top: 0.25em; }
+#taskedit_subtasks_list li.task-subtask-row .task-subtask-title,
+#taskviewer_subtasks_list li.task-subtask-row .task-subtask-title { flex-grow: 1; }
+#taskedit_subtasks_list li.task-subtask-row .task-actions,
+#taskviewer_subtasks_list li.task-subtask-row .task-actions { flex: 0 0 1rem; margin-left: auto; }
+#taskedit_subtasks_list li.task-subtask-row:hover .taskactionbtn,
+#taskviewer_subtasks_list li.task-subtask-row:hover .taskactionbtn { visibility: visible; }
+#taskedit_subtasks_list li.task-subtask-row.task-completed .task-subtask-title,
+#taskviewer_subtasks_list li.task-subtask-row.task-completed .task-subtask-title {
   text-decoration: line-through;
   opacity: 0.6;
+}
+#taskviewer_subtasks_list li.task-subtask-row {
+  padding: 7px 4px;
+  border-bottom: 1px solid var(--color-tasklist-row-border);
+}
+#taskviewer_subtasks_list li.task-subtask-row:last-child {
+  border-bottom: none;
+}
+#mtt:not(.touch-device) #taskviewer_subtasks_list li.task-subtask-row:has(.taskactionbtn:hover) {
+  background-color: var(--color-tasklist-row-hover);
+}
+#page_taskviewer .taskviewer-subtasks {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-tasklist-row-expanded-border);
+}
+#page_taskviewer .taskviewer-subtasks .h {
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+}
+#taskviewer_subtasks_count {
+  font-weight: normal;
+  color: var(--color-text-reduced3);
+  margin-left: 4px;
+}
+#taskviewer_subtasks_list li.task-subtask-row input.mtt-subtask-complete {
+  pointer-events: none;
+  cursor: default;
 }
 #taskedit_addsubtask_btn {
   display: inline-flex;
