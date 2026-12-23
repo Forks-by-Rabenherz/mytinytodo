@@ -2494,6 +2494,16 @@ function fillTaskViewer(id)
     $('#page_taskviewer').attr('data-id', item.id);
     $('#taskviewer_id').text('#' + item.id).attr('href', mtt.urlForTask(item.id));
     $('#page_taskviewer .title').html(item.title);
+    const createdDate = item.date || item.dateFull || '—';
+    const createdDateFull = item.dateFull || createdDate;
+    const createdBy = mtt.lang.get('taskviewer_created_by').replace('%s', createdDate).replace('%s', item.authorUsername || '—');
+    let taskMeta = `<span title="${createdDateFull}">${createdBy}</span>`;
+    if (item.dateEdited) {
+        const editedDateFull = item.dateEditedFull || item.dateEdited;
+        const editedBy = mtt.lang.get('taskviewer_edited').replace('%s', item.dateEdited);
+        taskMeta += ` · <span title="${editedDateFull}">${editedBy}</span>`;
+    }
+    $('#page_taskviewer .task-created').html(taskMeta);
     $('#page_taskviewer .task-note').html(item.note);
     $('#page_taskviewer .prio .content').html(preparePrio(item.prio,item.id));
     $('#page_taskviewer .due .content').html(item.duedate);

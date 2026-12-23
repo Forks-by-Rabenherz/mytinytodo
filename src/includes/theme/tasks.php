@@ -174,6 +174,7 @@ $().ready(function(){
   <a class="mtt-back-button"></a>
   <div><span class="title"></span> <a id="taskviewer_id" href=""></a></div>
 </h1>
+  <div class="task-created"></div>
   <div class="container">
     <div class="left">
       <div class="no-note"><?php _e('no_note'); ?></div>

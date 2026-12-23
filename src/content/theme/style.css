@@ -1202,6 +1202,10 @@ textarea.form-input.inmax {
   display: flex;
   align-items: baseline;
 }
+#page_taskviewer .task-created {
+  color: var(--color-text-reduced3);
+  margin-bottom: 0.5rem;
+}
 #page_taskviewer .container {
   display: flex;
   max-width: 100%;

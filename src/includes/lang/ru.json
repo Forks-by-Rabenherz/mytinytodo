@@ -25,6 +25,8 @@
     "taskdate_created": "Дата создания",
     "taskdate_edited": "Последнее изменение",
     "taskdate_completed": "Дата завершения",
+    "taskviewer_created_by": "Создана %s, автор: %s",
+    "taskviewer_edited": "Изменена %s",
     "edit_task": "Редактирование задачи",
     "add_task": "Новая задача",
     "priority": "Приоритет",

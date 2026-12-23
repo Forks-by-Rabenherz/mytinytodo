@@ -25,6 +25,8 @@
     "taskdate_created": "Created",
     "taskdate_edited": "Last edited",
     "taskdate_completed": "Completed",
+    "taskviewer_created_by": "Created on %s by %s",
+    "taskviewer_edited": "Edited on %s",
     "edit_task": "Edit Task",
     "add_task": "New Task",
     "priority": "Priority",

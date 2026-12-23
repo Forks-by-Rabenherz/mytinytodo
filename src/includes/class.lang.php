@@ -165,6 +165,8 @@ class Lang
             "sortShortByDateModified",
             'selectedOf',
             'linkCopied',
+            'taskviewer_created_by',
+            'taskviewer_edited',
         ]);
         $a['_rtl'] = $this->rtl() ? 1 : 0;
 
