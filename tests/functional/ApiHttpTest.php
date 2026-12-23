@@ -1023,6 +1023,421 @@ class ApiHttpTest extends TestCase
         $this->assertStatus(404, $this->api('GET', '/tasks/'. $taskId));
     }
 
+    public function testSubtasksApi(): void
+    {
+        $this->login('alice', self::ALICE_PASSWORD);
+
+        $r = $this->api('POST', '/tasks', [
+            'action' => 'newSimple',
+            'list' => self::ALICE_PRIVATE_LIST,
+            'title' => 'Parent task',
+        ]);
+        $this->assertStatus(200, $r);
+        $parentId = (int)$r['json']['list'][0]['id'];
+        $this->assertSame(0, $r['json']['list'][0]['parentId']);
+        $this->assertSame(0, $r['json']['list'][0]['subtasksTotal']);
+
+        $r = $this->api('POST', '/tasks', [
+            'action' => 'newSimple',
+            'list' => self::ALICE_PRIVATE_LIST,
+            'title' => 'Subtask 1',
+            'parentId' => $parentId,
+        ]);
+        $this->assertStatus(200, $r);
+        $subId = (int)$r['json']['list'][0]['id'];
+        $this->assertSame($parentId, $r['json']['list'][0]['parentId']);
+
+        // Invalid parent: task from another list
+        $r = $this->api('POST', '/tasks', [
+            'action' => 'newSimple',
+            'list' => self::ALICE_PRIVATE_LIST,
+            'title' => 'Bad subtask',
+            'parentId' => self::ALICE_PUBLIC_TASK,
+        ]);
+        $this->assertStatus(200, $r);
+        $this->assertFalse($r['json']['ok'] ?? true);
+        $this->assertSame('Invalid parent task', $r['json']['error'] ?? '');
+
+        $r = $this->api('GET', '/tasks/'. $parentId);
+        $this->assertStatus(200, $r);
+        $this->assertSame(1, $r['json']['list'][0]['subtasksTotal']);
+        $this->assertSame(0, $r['json']['list'][0]['subtasksCompleted']);
+
+        // Complete subtask -> parent counters update
+        $r = $this->api('PUT', '/tasks/'. $subId, ['action' => 'complete', 'compl' => 1]);
+        $this->assertStatus(200, $r);
+        $r = $this->api('GET', '/tasks/'. $parentId);
+        $this->assertStatus(200, $r);
+        $this->assertSame(1, $r['json']['list'][0]['subtasksCompleted']);
+
+        // showSubtasks=0 hides subtask rows; saveShowSubtasks persists the list flag
+        $r = $this->api('GET', '/lists/'. self::ALICE_PRIVATE_LIST);
+        $this->assertStatus(200, $r);
+        $this->assertSame(1, $r['json']['showSubtasks']);
+
+        $r = $this->api('GET', '/tasks?list='. self::ALICE_PRIVATE_LIST. '&compl=1&showSubtasks=0&saveShowSubtasks=1');
+        $this->assertStatus(200, $r);
+        $ids = array_map('intval', array_column($r['json']['list'], 'id'));
+        $this->assertContains($parentId, $ids);
+        $this->assertNotContains($subId, $ids);
+        $r = $this->api('GET', '/lists/'. self::ALICE_PRIVATE_LIST);
+        $this->assertStatus(200, $r);
+        $this->assertSame(0, $r['json']['showSubtasks']);
+
+        $r = $this->api('GET', '/tasks?list='. self::ALICE_PRIVATE_LIST. '&compl=1&showSubtasks=1&saveShowSubtasks=1');
+        $this->assertStatus(200, $r);
+        $r = $this->api('GET', '/lists/'. self::ALICE_PRIVATE_LIST);
+        $this->assertSame(1, $r['json']['showSubtasks']);
+
+        // The virtual all tasks list also saves the flag
+        $r = $this->api('GET', '/tasks?list=-1&showSubtasks=0&saveShowSubtasks=1');
+        $this->assertStatus(200, $r);
+        $r = $this->api('GET', '/lists/-1');
+        $this->assertStatus(200, $r);
+        $this->assertSame(0, $r['json']['showSubtasks']);
+
+        // A task with subtasks cannot become a subtask
+        $r = $this->api('PUT', '/tasks/'. $parentId, [
+            'action' => 'edit',
+            'title' => 'Parent task',
+            'note' => '',
+            'prio' => 0,
+            'tags' => '',
+            'duedate' => '',
+            'parentId' => self::ALICE_PRIVATE_TASK,
+        ]);
+        $this->assertStatus(200, $r);
+        $this->assertFalse($r['json']['ok'] ?? true);
+        $this->assertSame('Invalid parent task', $r['json']['error'] ?? '');
+
+        // Move restrictions
+        $r = $this->api('PUT', '/tasks/'. $subId, ['action' => 'move', 'to' => self::ALICE_PUBLIC_LIST]);
+        $this->assertStatus(200, $r);
+        $this->assertFalse($r['json']['ok'] ?? true);
+        $this->assertSame('Task with parent or subtasks can not be moved', $r['json']['error'] ?? '');
+
+        $r = $this->api('PUT', '/tasks/'. $parentId, ['action' => 'move', 'to' => self::ALICE_PUBLIC_LIST]);
+        $this->assertStatus(200, $r);
+        $this->assertFalse($r['json']['ok'] ?? true);
+
+        // Bulk move skips related tasks and moves a simple one
+        $r = $this->api('POST', '/tasks', [
+            'action' => 'newSimple',
+            'list' => self::ALICE_PRIVATE_LIST,
+            'title' => 'Simple',
+        ]);
+        $simpleId = (int)$r['json']['list'][0]['id'];
+        $r = $this->api('PATCH', '/tasks', [
+            'ids' => [$subId, $simpleId],
+            'listId' => self::ALICE_PUBLIC_LIST,
+        ]);
+        $this->assertStatus(200, $r);
+        $this->assertTrue($r['json']['ok'] ?? false);
+        $this->assertSame(1, $r['json']['total']);
+        $this->assertSame($simpleId, (int)$r['json']['list'][0]['id']);
+        $r = $this->api('GET', '/tasks/'. $subId);
+        $this->assertSame(self::ALICE_PRIVATE_LIST, $r['json']['list'][0]['listId']);
+
+        // Detach subtask via edit (parentId = 0)
+        $r = $this->api('PUT', '/tasks/'. $subId, [
+            'action' => 'edit',
+            'title' => 'Subtask 1',
+            'note' => '',
+            'prio' => 0,
+            'tags' => '',
+            'duedate' => '',
+            'parentId' => 0,
+        ]);
+        $this->assertStatus(200, $r);
+        $this->assertSame(0, $r['json']['list'][0]['parentId']);
+        $r = $this->api('GET', '/tasks/'. $parentId);
+        $this->assertSame(0, $r['json']['list'][0]['subtasksTotal']);
+    }
+
+    public function testSuggestParentApi(): void
+    {
+        $this->login('alice', self::ALICE_PASSWORD);
+
+        $r = $this->api('POST', '/tasks', [
+            'action' => 'newSimple',
+            'list' => self::ALICE_PRIVATE_LIST,
+            'title' => 'Shopping list',
+        ]);
+        $this->assertStatus(200, $r);
+        $parentId = (int)$r['json']['list'][0]['id'];
+
+        $r = $this->api('POST', '/tasks', [
+            'action' => 'newSimple',
+            'list' => self::ALICE_PRIVATE_LIST,
+            'title' => 'Shopping subtask',
+            'parentId' => $parentId,
+        ]);
+        $this->assertStatus(200, $r);
+        $subId = (int)$r['json']['list'][0]['id'];
+
+        // prefix match
+        $r = $this->api('GET', '/tasks/suggestParent?list='. self::ALICE_PRIVATE_LIST. '&q=Shopp');
+        $this->assertStatus(200, $r);
+        $this->assertSame(1, $r['json']['total']);
+        $this->assertSame($parentId, $r['json']['list'][0]['id']);
+        $this->assertSame('Shopping list', $r['json']['list'][0]['titleText']);
+        $this->assertSame('Shopping list', $r['json']['list'][0]['title']);
+
+        // substring match (not only from the beginning)
+        $r = $this->api('GET', '/tasks/suggestParent?list='. self::ALICE_PRIVATE_LIST. '&q=ivate');
+        $this->assertStatus(200, $r);
+        $this->assertContains(self::ALICE_PRIVATE_TASK, array_column($r['json']['list'], 'id'));
+
+        // subtask is not suggested
+        $r = $this->api('GET', '/tasks/suggestParent?list='. self::ALICE_PRIVATE_LIST. '&q=Shopping');
+        $this->assertStatus(200, $r);
+        $ids = array_column($r['json']['list'], 'id');
+        $this->assertContains($parentId, $ids);
+        $this->assertNotContains($subId, $ids);
+
+        // search by task id
+        $r = $this->api('GET', '/tasks/suggestParent?list='. self::ALICE_PRIVATE_LIST. '&q='. $parentId);
+        $this->assertStatus(200, $r);
+        $this->assertSame($parentId, $r['json']['list'][0]['id']);
+
+        // exclude
+        $r = $this->api('GET', '/tasks/suggestParent?list='. self::ALICE_PRIVATE_LIST. '&q='. $parentId. '&exclude='. $parentId);
+        $this->assertStatus(200, $r);
+        $ids = array_column($r['json']['list'], 'id');
+        $this->assertNotContains($parentId, $ids);
+
+        // empty q returns root tasks of the list, no subtasks
+        $r = $this->api('GET', '/tasks/suggestParent?list='. self::ALICE_PRIVATE_LIST);
+        $this->assertStatus(200, $r);
+        $ids = array_column($r['json']['list'], 'id');
+        $this->assertContains(self::ALICE_PRIVATE_TASK, $ids);
+        $this->assertContains($parentId, $ids);
+        $this->assertNotContains($subId, $ids);
+
+        // task from another list is not returned
+        $r = $this->api('GET', '/tasks/suggestParent?list='. self::ALICE_PRIVATE_LIST. '&q='. self::ALICE_PUBLIC_TASK);
+        $this->assertStatus(200, $r);
+        $this->assertNotContains(self::ALICE_PUBLIC_TASK, array_column($r['json']['list'], 'id'));
+
+        // list=-1 is not supported
+        $this->assertStatus(404, $this->api('GET', '/tasks/suggestParent?list=-1'));
+
+        // another user is denied
+        $this->login('bob', self::BOB_PASSWORD);
+        $this->assertDenied($this->api('GET', '/tasks/suggestParent?list='. self::ALICE_PRIVATE_LIST));
+    }
+
+    public function testSuggestChildApi(): void
+    {
+        $this->login('alice', self::ALICE_PASSWORD);
+
+        $r = $this->api('POST', '/tasks', [
+            'action' => 'newSimple',
+            'list' => self::ALICE_PRIVATE_LIST,
+            'title' => 'Parent task',
+        ]);
+        $this->assertStatus(200, $r);
+        $parentId = (int)$r['json']['list'][0]['id'];
+
+        $r = $this->api('POST', '/tasks', [
+            'action' => 'newSimple',
+            'list' => self::ALICE_PRIVATE_LIST,
+            'title' => 'Child under parent',
+            'parentId' => $parentId,
+        ]);
+        $this->assertStatus(200, $r);
+        $childId = (int)$r['json']['list'][0]['id'];
+
+        $r = $this->api('POST', '/tasks', [
+            'action' => 'newSimple',
+            'list' => self::ALICE_PRIVATE_LIST,
+            'title' => 'Plain candidate',
+        ]);
+        $this->assertStatus(200, $r);
+        $plainId = (int)$r['json']['list'][0]['id'];
+
+        // Only root tasks without subtasks are suggested
+        $r = $this->api('GET', '/tasks/suggestChild?list='. self::ALICE_PRIVATE_LIST);
+        $this->assertStatus(200, $r);
+        $ids = array_column($r['json']['list'], 'id');
+        $this->assertContains($plainId, $ids);
+        $this->assertContains(self::ALICE_PRIVATE_TASK, $ids);
+        $this->assertNotContains($parentId, $ids);
+        $this->assertNotContains($childId, $ids);
+
+        // Exclude the edited task
+        $r = $this->api('GET', '/tasks/suggestChild?list='. self::ALICE_PRIVATE_LIST. '&exclude='. $plainId);
+        $this->assertStatus(200, $r);
+        $ids = array_column($r['json']['list'], 'id');
+        $this->assertNotContains($plainId, $ids);
+
+        // Substring and id search
+        $r = $this->api('GET', '/tasks/suggestChild?list='. self::ALICE_PRIVATE_LIST. '&q=Plain');
+        $this->assertStatus(200, $r);
+        $this->assertContains($plainId, array_column($r['json']['list'], 'id'));
+        $r = $this->api('GET', '/tasks/suggestChild?list='. self::ALICE_PRIVATE_LIST. '&q=andidat');
+        $this->assertStatus(200, $r);
+        $this->assertContains($plainId, array_column($r['json']['list'], 'id'));
+        $r = $this->api('GET', '/tasks/suggestChild?list='. self::ALICE_PRIVATE_LIST. '&q='. $plainId);
+        $this->assertStatus(200, $r);
+        $this->assertSame($plainId, $r['json']['list'][0]['id']);
+
+        // Task with subtasks is not returned even by id
+        $r = $this->api('GET', '/tasks/suggestChild?list='. self::ALICE_PRIVATE_LIST. '&q='. $parentId);
+        $this->assertStatus(200, $r);
+        $this->assertNotContains($parentId, array_column($r['json']['list'], 'id'));
+
+        // list=-1 is not supported, other user is denied
+        $this->assertStatus(404, $this->api('GET', '/tasks/suggestChild?list=-1'));
+        $this->login('bob', self::BOB_PASSWORD);
+        $this->assertDenied($this->api('GET', '/tasks/suggestChild?list='. self::ALICE_PRIVATE_LIST));
+    }
+
+    public function testSubtasksListAndParentAction(): void
+    {
+        $this->login('alice', self::ALICE_PASSWORD);
+
+        $r = $this->api('POST', '/tasks', [
+            'action' => 'newSimple',
+            'list' => self::ALICE_PRIVATE_LIST,
+            'title' => 'Parent task',
+        ]);
+        $this->assertStatus(200, $r);
+        $parentId = (int)$r['json']['list'][0]['id'];
+
+        // Existing task attached as a subtask via parent action
+        $r = $this->api('PUT', '/tasks/'. self::ALICE_PRIVATE_TASK, [
+            'action' => 'parent',
+            'parentId' => $parentId,
+        ]);
+        $this->assertStatus(200, $r);
+        $this->assertSame($parentId, $r['json']['list'][0]['parentId']);
+
+        $r = $this->api('POST', '/tasks', [
+            'action' => 'newSimple',
+            'list' => self::ALICE_PRIVATE_LIST,
+            'title' => 'Second child',
+            'parentId' => $parentId,
+        ]);
+        $this->assertStatus(200, $r);
+        $secondId = (int)$r['json']['list'][0]['id'];
+
+        // Subtasks list of the parent
+        $r = $this->api('GET', '/tasks/'. $parentId. '/subtasks');
+        $this->assertStatus(200, $r);
+        $this->assertSame(2, $r['json']['total']);
+        $ids = array_column($r['json']['list'], 'id');
+        $this->assertContains(self::ALICE_PRIVATE_TASK, $ids);
+        $this->assertContains($secondId, $ids);
+
+        // Complete one subtask and check it in the list
+        $r = $this->api('PUT', '/tasks/'. $secondId, ['action' => 'complete', 'compl' => 1]);
+        $this->assertStatus(200, $r);
+        $r = $this->api('GET', '/tasks/'. $parentId. '/subtasks');
+        $this->assertStatus(200, $r);
+        $last = $r['json']['list'][count($r['json']['list']) - 1];
+        $this->assertSame($secondId, $last['id']);
+        $this->assertSame(1, $last['compl']);
+
+        // Detach subtask via parent action (parentId = 0)
+        $r = $this->api('PUT', '/tasks/'. self::ALICE_PRIVATE_TASK, [
+            'action' => 'parent',
+            'parentId' => 0,
+        ]);
+        $this->assertStatus(200, $r);
+        $this->assertSame(0, $r['json']['list'][0]['parentId']);
+        $r = $this->api('GET', '/tasks/'. $parentId. '/subtasks');
+        $this->assertSame(1, $r['json']['total']);
+
+        // A task with subtasks can not be attached as a subtask
+        $r = $this->api('PUT', '/tasks/'. $parentId, [
+            'action' => 'parent',
+            'parentId' => self::ALICE_PRIVATE_TASK,
+        ]);
+        $this->assertStatus(200, $r);
+        $this->assertFalse($r['json']['ok'] ?? true);
+        $this->assertSame('Invalid parent task', $r['json']['error'] ?? '');
+
+        // A task can not be its own parent
+        $r = $this->api('PUT', '/tasks/'. $parentId, [
+            'action' => 'parent',
+            'parentId' => $parentId,
+        ]);
+        $this->assertStatus(200, $r);
+        $this->assertFalse($r['json']['ok'] ?? true);
+
+        // Unknown task produces 404
+        $this->assertStatus(404, $this->api('GET', '/tasks/999999/subtasks'));
+    }
+
+    public function testSubtasksPermissionsInForeignList(): void
+    {
+        $this->login('bob', self::BOB_PASSWORD);
+        $r = $this->api('POST', '/lists', ['action' => 'new', 'name' => 'Bob subtasks list']);
+        $this->assertStatus(200, $r);
+        $listId = (int)$r['json']['list'][0]['id'];
+        $this->assertStatus(200, $this->api('PUT', '/lists/'. $listId, [
+            'action' => 'publish',
+            'publish' => TaskListAccess::ReadAndCreate->value,
+        ]));
+
+        $r = $this->api('POST', '/tasks', [
+            'action' => 'newSimple',
+            'list' => $listId,
+            'title' => 'Bob root',
+        ]);
+        $this->assertStatus(200, $r);
+        $rootId = (int)$r['json']['list'][0]['id'];
+
+        $r = $this->api('POST', '/tasks', [
+            'action' => 'newSimple',
+            'list' => $listId,
+            'title' => 'Bob subtask',
+            'parentId' => $rootId,
+        ]);
+        $this->assertStatus(200, $r);
+        $subId = (int)$r['json']['list'][0]['id'];
+        $this->assertSame($rootId, $r['json']['list'][0]['parentId']);
+
+        // Alice creates a task in Bob's list with parentId - ignored, task is root
+        $this->login('alice', self::ALICE_PASSWORD);
+        $r = $this->api('POST', '/tasks', [
+            'action' => 'newSimple',
+            'list' => $listId,
+            'title' => 'Alice task',
+            'parentId' => $rootId,
+        ]);
+        $this->assertStatus(200, $r);
+        $aliceTaskId = (int)$r['json']['list'][0]['id'];
+        $this->assertSame(0, $r['json']['list'][0]['parentId']);
+
+        // Alice cannot change parentId of her own task in Bob's list
+        $r = $this->api('PUT', '/tasks/'. $aliceTaskId, [
+            'action' => 'edit',
+            'title' => 'Alice task',
+            'note' => '',
+            'parentId' => $rootId,
+        ]);
+        $this->assertStatus(200, $r);
+        $this->assertSame(0, $r['json']['list'][0]['parentId']);
+
+        // Alice can read parentId and counters of Bob's task
+        $r = $this->api('GET', '/tasks/'. $rootId);
+        $this->assertStatus(200, $r);
+        $this->assertSame(1, $r['json']['list'][0]['subtasksTotal']);
+        $r = $this->api('GET', '/tasks/'. $subId);
+        $this->assertStatus(200, $r);
+        $this->assertSame($rootId, $r['json']['list'][0]['parentId']);
+
+        // Alice cannot save showSubtasks preference in Bob's list
+        $r = $this->api('GET', '/tasks?list='. $listId. '&showSubtasks=0&saveShowSubtasks=1');
+        $this->assertStatus(200, $r);
+        $this->login('bob', self::BOB_PASSWORD);
+        $r = $this->api('GET', '/lists/'. $listId);
+        $this->assertStatus(200, $r);
+        $this->assertSame(1, $r['json']['showSubtasks']);
+    }
+
     public function testTasksBulkTags(): void
     {
         $this->login('alice', self::ALICE_PASSWORD);
