@@ -1151,7 +1151,7 @@ textarea.form-input.inmax {
 #taskedit_id, #taskviewer_id {
   color: var(--color-text-reduced2);
   font-weight: normal;
-  margin-left: 5px;
+  margin-left: 7px;
   text-decoration: none;
 }
 #taskedit_info { font-size:1rem; font-weight:normal; color:var(--color-text-reduced2); margin-bottom:6px; }
@@ -1200,8 +1200,9 @@ textarea.form-input.inmax {
 }
 #page_taskviewer .taskviewer-subtasks {
   margin-top: 1rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--color-tasklist-row-expanded-border);
+  padding: 1rem;
+  border: 1px solid var(--color-tasklist-row-expanded-border);
+  border-radius: 0.5rem;
 }
 #page_taskviewer .taskviewer-subtasks .h {
   font-weight: 600;
@@ -1247,13 +1248,12 @@ textarea.form-input.inmax {
 #page_taskviewer .container .left {
   flex-grow: 1;
   min-width: 0; /* to limit long text*/
-  border-right: 1px solid var(--color-tasklist-row-expanded-border);
-  padding-right: 0.5rem;
+  padding-right: 1rem;
 }
 #page_taskviewer .container .right {
   min-width:300px;
   max-width:300px;
-  padding-left: 0.5rem;
+  padding-left: 1rem;
   overflow: hidden;
 }
 #page_taskviewer .container .right .property {
@@ -1272,9 +1272,15 @@ textarea.form-input.inmax {
   display: block;
   white-space: normal;
   word-wrap: break-word;
+  padding: 1rem;
+  border: 1px solid var(--color-tasklist-row-expanded-border);
+  border-radius: 0.5rem;
 }
 #page_taskviewer .no-note {
   color: var(--color-text-reduced3);
+  padding: 1rem;
+  border: 1px solid var(--color-tasklist-row-expanded-border);
+  border-radius: 0.5rem;
   display: none;
 }
 #page_taskviewer.no-note .no-note {
@@ -2023,7 +2029,6 @@ li.mtt-item-hidden { display:none; }
     flex-direction: column;
   }
   #page_taskviewer .container .left {
-    border-right: none;
     padding-right: 0;
   }
   #page_taskviewer .container .right {
@@ -2038,9 +2043,10 @@ li.mtt-item-hidden { display:none; }
   }
   #page_taskviewer .task-note,
   #page_taskviewer .no-note {
-    padding-bottom: 1rem;
     margin-bottom: 1rem;
-    border-bottom: 2px solid var(--color-tasklist-row-expanded-border);
+  }
+  #page_taskviewer .taskviewer-subtasks {
+    margin-bottom: 1rem;
   }
 
   #settings_container {
