@@ -167,6 +167,7 @@ class Lang
             'linkCopied',
             'taskviewer_created_by',
             'taskviewer_edited',
+            'parent_none',
         ]);
         $a['_rtl'] = $this->rtl() ? 1 : 0;
 

@@ -189,6 +189,7 @@ $().ready(function(){
       <div class="property due"><?php _e('due');?>: <span class="content"></span> </div>
       <div class="property tags"><?php _e('tags');?>: <span class="content"></span> </div>
       <div class="property list"><?php _e('list');?>: <span class="content"></span> </div>
+      <div class="property parent"><?php _e('taskviewer_parent');?>: <span class="content"></span></div>
       <div class="form-bottom-buttons">
         <button id="taskviewer_edit_btn"><?php _e('edit_task');?></button>
         <button class="mtt-back-button"><?php _e('close');?></button>
