@@ -39,8 +39,8 @@ return [
     '/tasks/(-?\d+)/position' => [
         'PUT'     => [ TasksController::class , 'putPosition' ],
     ],
-    '/tasks/(-?\d+)/subtasks' => [
-        'GET'     => [ TasksController::class , 'getSubtasks' ],
+    '/tasks/(-?\d+)/relationships' => [
+        'GET'     => [ TasksController::class , 'getRelationships' ],
     ],
     '/tasks/suggestParent' => [
         'GET' => [ TasksController::class , 'getParentSuggestions' ],

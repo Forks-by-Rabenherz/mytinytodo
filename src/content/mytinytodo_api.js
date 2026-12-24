@@ -282,12 +282,10 @@ MytinytodoAjaxApi.prototype = {
         $.getJSON(mytinytodo.apiUrl + 'tasks/suggestChild', query, callback);
     },
 
-    getTask(params, callback) {
-        $.getJSON(mytinytodo.apiUrl + 'tasks/' + encodeURIComponent(params.id), callback);
-    },
-
-    getSubtasks(params, callback) {
-        $.getJSON(mytinytodo.apiUrl + 'tasks/' + encodeURIComponent(params.id) + '/subtasks', callback);
+    taskRelationships(params, callback) {
+        let url = mytinytodo.apiUrl + 'tasks/' + encodeURIComponent(params.id) + '/relationships';
+        if (params.noParent) url += '?noParent=1';
+        $.getJSON(url, callback);
     },
 
     setTaskParent(params, callback) {

@@ -492,12 +492,13 @@ class TasksController extends ApiController {
     }
 
     /**
-     * Get direct subtasks of the task
+     * Get parent task and direct subtasks of the task.
+     * Optional query parameter noParent=1 skips loading the parent task.
      * @param mixed $id
      * @return void
      * @throws Exception
      */
-    function getSubtasks($id): void
+    function getRelationships($id): void
     {
         $id = (int)$id;
         $repo = new TaskRepo(DBConnection::instance());
@@ -507,14 +508,31 @@ class TasksController extends ApiController {
             return;
         }
         $this->access->checkReadAccess($task->listId);
-        $list = [];
-        foreach ($repo->findSubtasks($id) as $subtask) {
-            $list[] = $this->taskPresenter()->toJsonApiArray($subtask);
+        $noParent = boolval((int)_get('noParent', 0));
+
+        $parent = null;
+        if (!$noParent && $task->parentId > 0) {
+            $parentTask = $repo->findTaskById((int)$task->parentId);
+            if ($parentTask) {
+                try {
+                    $this->access->checkReadAccess($parentTask->listId);
+                    $parent = $this->taskPresenter()->toJsonApiArray($parentTask);
+                } catch (AccessDeniedException | NotFoundException $e) {
+                    $parent = null;
+                }
+            }
         }
+
+        $subtasks = [];
+        foreach ($repo->findSubtasks($id) as $subtask) {
+            $subtasks[] = $this->taskPresenter()->toJsonApiArray($subtask);
+        }
+
         $this->response->data = [
             'ok' => true,
-            'total' => count($list),
-            'list' => $list,
+            'total' => count($subtasks),
+            'parent' => $parent,
+            'subtasks' => $subtasks,
         ];
     }
 

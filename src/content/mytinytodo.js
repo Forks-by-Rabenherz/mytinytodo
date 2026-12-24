@@ -2520,7 +2520,6 @@ function fillTaskViewer(id)
     $('#page_taskviewer .due .content').html(item.duedate);
     $('#page_taskviewer .tags .content').html(prepareTagsStr(item, ''));
     $('#page_taskviewer .list .content').text(curList.id == -1 ? item.listName : curList.name);
-    fillTaskViewerParent(item);
     $('#taskviewer_edit_btn').toggle(isTaskEditable(item));
     if (item.note == '') {
         $('#page_taskviewer').addClass('no-note');
@@ -2531,50 +2530,34 @@ function fillTaskViewer(id)
     $('#taskviewer_subtasks_list').html('');
     $('#taskviewer_subtasks_count').text('');
     $('#taskviewer_subtasks_block').hide();
-    loadViewerSubtasks(item.id);
+    $('#page_taskviewer .parent .content').text('');
+    loadTaskRelationships(item.id);
     return item;
 }
 
-function fillTaskViewerParent(item)
+function loadTaskRelationships(taskId)
 {
-    const $content = $('#page_taskviewer .parent .content');
-    $content.text('');
-    const renderParent = function(id, title) {
-        $content.empty();
-        $content.append($('<span class="taskviewer-parent-id"></span>').text('#' + id));
-        if (title) {
-            $content.append(' ').append($('<span class="taskviewer-parent-title"></span>').text(title));
-        }
-    };
-    const parentId = parseInt(item.parentId) || 0;
-    if (!parentId) {
-        $content.text(mtt.lang.get('parent_none'));
-        return;
-    }
-    const cached = taskList[parentId];
-    if (cached) {
-        renderParent(parentId, cached.titleText);
-        return;
-    }
-    renderParent(parentId, '');
-    mtt.db.request('getTask', {id: parentId}, function(json) {
+    if (!taskId) return;
+    mtt.db.request('taskRelationships', {id: taskId}, function(json) {
         if (mtt.pages.curPageId() !== 'taskviewer') return;
-        if ((parseInt($('#page_taskviewer').attr('data-id')) || 0) !== parseInt(item.id, 10)) return;
-        const parent = json && json.list && json.list[0] ? json.list[0] : null;
-        if (parent) {
-            renderParent(parent.id, parent.titleText);
-        }
+        if ((parseInt($('#page_taskviewer').attr('data-id')) || 0) !== taskId) return;
+        renderTaskViewerParent(json ? json.parent : null);
+        renderViewerSubtasks(json && json.subtasks ? json.subtasks : []);
     });
 }
 
-function loadViewerSubtasks(taskId)
+function renderTaskViewerParent(parent)
 {
-    if (!taskId) return;
-    mtt.db.request('getSubtasks', {id: taskId}, function(json) {
-        if (mtt.pages.curPageId() !== 'taskviewer') return;
-        if ((parseInt($('#page_taskviewer').attr('data-id')) || 0) !== taskId) return;
-        renderViewerSubtasks(json && json.list ? json.list : []);
-    });
+    const $content = $('#page_taskviewer .parent .content');
+    $content.empty();
+    if (!parent) {
+        $content.text(mtt.lang.get('parent_none'));
+        return;
+    }
+    $content.append($('<span class="taskviewer-parent-id"></span>').text('#' + parent.id));
+    if (parent.titleText) {
+        $content.append(' ').append($('<span class="taskviewer-parent-title"></span>').text(parent.titleText));
+    }
 }
 
 function renderViewerSubtasks(items)
@@ -3604,10 +3587,10 @@ function loadEditorSubtasks(taskId)
 {
     if (!taskId) return;
     const form = document.getElementById('taskedit_form');
-    mtt.db.request('getSubtasks', {id: taskId}, function(json) {
+    mtt.db.request('taskRelationships', {id: taskId, noParent: 1}, function(json) {
         if (mtt.pages.curPageId() !== 'taskedit') return;
         if (!form.id.value || parseInt(form.id.value) !== taskId) return;
-        renderEditorSubtasks(json && json.list ? json.list : []);
+        renderEditorSubtasks(json && json.subtasks ? json.subtasks : []);
     });
 };
 
@@ -3726,7 +3709,7 @@ function detachSubtask(subtaskId, context)
         }
         if (isViewer) {
             if (mtt.pages.curPageId() === 'taskviewer' && (parseInt($('#page_taskviewer').attr('data-id')) || 0) === parentId) {
-                loadViewerSubtasks(parentId);
+                loadTaskRelationships(parentId);
             }
         }
         else {

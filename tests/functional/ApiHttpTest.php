@@ -1322,20 +1322,36 @@ class ApiHttpTest extends TestCase
         $this->assertStatus(200, $r);
         $secondId = (int)$r['json']['list'][0]['id'];
 
-        // Subtasks list of the parent
-        $r = $this->api('GET', '/tasks/'. $parentId. '/subtasks');
+        // Relationships of the parent: no parent, two subtasks
+        $r = $this->api('GET', '/tasks/'. $parentId. '/relationships');
         $this->assertStatus(200, $r);
         $this->assertSame(2, $r['json']['total']);
-        $ids = array_column($r['json']['list'], 'id');
+        $this->assertArrayHasKey('parent', $r['json']);
+        $this->assertNull($r['json']['parent']);
+        $ids = array_column($r['json']['subtasks'], 'id');
         $this->assertContains(self::ALICE_PRIVATE_TASK, $ids);
         $this->assertContains($secondId, $ids);
+
+        // Relationships of a child: parent task is returned
+        $r = $this->api('GET', '/tasks/'. self::ALICE_PRIVATE_TASK. '/relationships');
+        $this->assertStatus(200, $r);
+        $this->assertSame(0, $r['json']['total']);
+        $this->assertSame($parentId, $r['json']['parent']['id'] ?? null);
+        $this->assertSame('Parent task', $r['json']['parent']['titleText'] ?? null);
+        $this->assertSame([], $r['json']['subtasks']);
+
+        // noParent skips parent loading but still returns subtasks
+        $r = $this->api('GET', '/tasks/'. self::ALICE_PRIVATE_TASK. '/relationships?noParent=1');
+        $this->assertStatus(200, $r);
+        $this->assertArrayHasKey('parent', $r['json']);
+        $this->assertNull($r['json']['parent']);
 
         // Complete one subtask and check it in the list
         $r = $this->api('PUT', '/tasks/'. $secondId, ['action' => 'complete', 'compl' => 1]);
         $this->assertStatus(200, $r);
-        $r = $this->api('GET', '/tasks/'. $parentId. '/subtasks');
+        $r = $this->api('GET', '/tasks/'. $parentId. '/relationships');
         $this->assertStatus(200, $r);
-        $last = $r['json']['list'][count($r['json']['list']) - 1];
+        $last = $r['json']['subtasks'][count($r['json']['subtasks']) - 1];
         $this->assertSame($secondId, $last['id']);
         $this->assertSame(1, $last['compl']);
 
@@ -1346,7 +1362,7 @@ class ApiHttpTest extends TestCase
         ]);
         $this->assertStatus(200, $r);
         $this->assertSame(0, $r['json']['list'][0]['parentId']);
-        $r = $this->api('GET', '/tasks/'. $parentId. '/subtasks');
+        $r = $this->api('GET', '/tasks/'. $parentId. '/relationships');
         $this->assertSame(1, $r['json']['total']);
 
         // A task with subtasks can not be attached as a subtask
@@ -1367,7 +1383,7 @@ class ApiHttpTest extends TestCase
         $this->assertFalse($r['json']['ok'] ?? true);
 
         // Unknown task produces 404
-        $this->assertStatus(404, $this->api('GET', '/tasks/999999/subtasks'));
+        $this->assertStatus(404, $this->api('GET', '/tasks/999999/relationships'));
     }
 
     public function testSubtasksPermissionsInForeignList(): void
