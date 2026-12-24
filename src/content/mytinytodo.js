@@ -1534,7 +1534,7 @@ const mtt = window.mytinytodo = {
         return p;
     },
 
-    urlForList: function(list, addFilters)
+    urlForListInternal: function(list, addFilters)
     {
         const l = list || curList;
         if (l === undefined)
@@ -1586,6 +1586,11 @@ const mtt = window.mytinytodo = {
     urlForTask: function(id)
     {
         return new URL(dehtml(mtt.goPrefix + 'task=' + id), window.location.href).href;
+    },
+
+    urlForList: function(id)
+    {
+        return new URL(dehtml(mtt.goPrefix + 'list=' + id), window.location.href).href;
     }
 
 }; // End of mytinytodo object
@@ -1778,7 +1783,7 @@ function prepareListHtml(list, isSelected)
     const classPublished = list.published ? 'mtt-list-published' : '';
     const liId = list.id == -1 ? 'list_all' : 'list_' + list.id;
     return `<li id="${liId}" class="mtt-tab ${classSelected} ${classHidden} ${classPublished}" data-id="${list.id}">` +
-           '<a href="' + mtt.urlForList(list) + '" title="' + list.name + '">'+
+           '<a href="' + mtt.urlForListInternal(list) + '" title="' + list.name + '">'+
              '<div class="title-block"><span class="counter hidden"></span>'+
              '<span class="title">' + list.name + '</span></div>' +
              '<div class="list-action mtt-img-button"><span></span></div>'+
@@ -2386,7 +2391,7 @@ function tabSelect(elementOrId)
     const newTitle = curList.nameText + ' - ' + mtt.options.username;
     const isFirstLoad = flag.firstLoad;
     //replaceHistoryState( 'list', { list:id }, mtt.urlForList(curList), newTitle );
-    updateHistoryState( { list:id }, mtt.urlForList(curList, isFirstLoad), newTitle );
+    updateHistoryState( { list:id }, mtt.urlForListInternal(curList, isFirstLoad), newTitle );
     if (!flag.readOnly) {
         setLocalStorageItem('lastList', ''+id);
     }
@@ -2523,7 +2528,8 @@ function fillTaskViewer(id)
     $('#page_taskviewer .prio .content').html(preparePrio(item.prio,item.id));
     $('#page_taskviewer .due .content').html(item.duedate);
     $('#page_taskviewer .tags .content').html(prepareTagsStr(item, ''));
-    $('#page_taskviewer .list .content').text(curList.id == -1 ? item.listName : curList.name);
+    $('#page_taskviewer .list .content').html($('<a class="taskviewer-list-link"></a>')
+        .attr('href', mtt.urlForList(item.listId)).text(item.listName));
     $('#taskviewer_edit_btn').toggle(isTaskEditable(item));
     if (item.note == '') {
         $('#page_taskviewer').addClass('no-note');
@@ -2558,10 +2564,12 @@ function renderTaskViewerParent(parent)
         $content.text(mtt.lang.get('parent_none'));
         return;
     }
-    $content.append($('<span class="taskviewer-parent-id"></span>').text('#' + parent.id));
+    const $link = $('<a class="taskviewer-parent-link"></a>').attr('href', mtt.urlForTask(parent.id));
+    $link.append($('<span class="taskviewer-parent-id"></span>').text('#' + parent.id));
     if (parent.titleText) {
-        $content.append(' ').append($('<span class="taskviewer-parent-title"></span>').text(parent.titleText));
+        $link.append(' ').append($('<span class="taskviewer-parent-title"></span>').text(parent.titleText));
     }
+    $content.append($link);
 }
 
 function renderViewerSubtasks(items)
@@ -2899,7 +2907,7 @@ function cancelTagFilter(tagId, dontLoadTasks)
         mtt.filter.cancelTag(tagId);
     else
         mtt.filter.clear();
-    replaceHistoryUrl(mtt.urlForList(curList, true));
+    replaceHistoryUrl(mtt.urlForListInternal(curList, true));
     if (dontLoadTasks==null || !dontLoadTasks)
         loadTasks();
 };
@@ -2908,7 +2916,7 @@ function addFilterTag(tag, tagId, exclude)
 {
     if (!mtt.filter.addTag(tagId, tag, exclude))
         return false;
-    replaceHistoryUrl(mtt.urlForList(curList, true));
+    replaceHistoryUrl(mtt.urlForListInternal(curList, true));
     loadTasks();
 };
 
@@ -2943,7 +2951,7 @@ function liveSearchToggle(toSearch, dontLoad)
             $('#searchbar').hide();
             $('#search_close').hide();
             if (!dontLoad) {
-                replaceHistoryUrl(mtt.urlForList(curList, true));
+                replaceHistoryUrl(mtt.urlForListInternal(curList, true));
                 loadTasks();
             }
         }
@@ -2964,7 +2972,7 @@ function searchTasks(force)
     }
     else
         $('#searchbar').fadeOut('fast');
-    replaceHistoryUrl(mtt.urlForList(curList, true));
+    replaceHistoryUrl(mtt.urlForListInternal(curList, true));
     loadTasks();
     return false;
 };
@@ -4103,7 +4111,7 @@ function slmenuOnListsLoaded()
         const classChecked = (list.id == curList.id) ? 'mtt-item-checked' : '';
         const classHidden = list.hidden ? 'mtt-list-hidden' : '';
         const s = `<li id="slmenu_list:${list.id}" class="list-id-${list.id} ${classChecked} ${classHidden}">
-            <div class="menu-icon"></div><a href="${mtt.urlForList(list)}">${list.name}</a><div class="counter hidden"></div></li>`;
+            <div class="menu-icon"></div><a href="${mtt.urlForListInternal(list)}">${list.name}</a><div class="counter hidden"></div></li>`;
         if (list.hidden)
             hidden += s;
         else
