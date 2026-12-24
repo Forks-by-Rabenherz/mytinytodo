@@ -118,7 +118,10 @@ $().ready(function(){
 </div>
 <div class="form-row form-row-short" id="taskedit_parent_row">
   <span class="h"><?php _e('taskedit_parent');?></span>
-  <input type="text" name="parentId" id="editparent" value="" class="in100 form-input" autocomplete="off" placeholder="<?php _e('parent_none');?>">
+  <input type="hidden" name="parent_id" id="taskedit_parent" value="">
+  <button type="button" id="taskedit_parent_btn" class="mtt-menu-button form-input in100">
+    <span class="title"><?php _e('parent_none');?></span> <span class="arrdown2"></span>
+  </button>
 </div>
 <div class="form-row">
   <div class="h"><?php _e('task');?></div>
@@ -325,6 +328,15 @@ $().ready(function(){
     </div>
   </div>
   <ul id="attachsubtaskcontent"></ul>
+</div>
+
+<div id="parentpickercontainer" class="mtt-menu-container" style="display:none">
+  <div class="actions">
+    <div class="filterbar">
+      <input type="text" class="form-input" id="parentpickerSearch" autocomplete="off" placeholder="<?php _e('subtask_search_placeholder');?>">
+    </div>
+  </div>
+  <ul id="parentpickercontent"></ul>
 </div>
 
 <div id="cmenulistscontainer" class="mtt-menu-container" style="display:none">

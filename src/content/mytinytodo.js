@@ -189,6 +189,7 @@ const mtt = window.mytinytodo = {
         searchTags: 0,
         searchSelTasksTags: 0,
         searchAttachSubtasks: 0,
+        searchParentPicker: 0,
     },
 
     lang: {
@@ -759,43 +760,46 @@ const mtt = window.mytinytodo = {
             }
         });
 
-        $("#editparent").autocomplete({
-            minLength: 0,
-            source: function(request, response) {
-                const form = document.getElementById('taskedit_form');
-                const taskId = parseInt(form.id.value) || 0;
-                const task = taskId ? taskList[taskId] : null;
-                const listId = taskId ? (task ? task.listId : 0) : getNewTaskListId();
-                if (!listId || listId == -1) {
-                    response([]);
-                    return;
-                }
-                mtt.db.request('suggestParent', {list:listId, q:request.term, exclude:taskId}, function(json){
-                    const items = (json && json.list) ? json.list : [];
-                    response(items.map(function(item){
-                        return {
-                            label: '#' + item.id + ' ' + item.titleText,
-                            value: String(item.id),
-                            id: item.id
-                        };
-                    }));
-                });
-            },
-            focus: function() {
-                // prevent value inserted on focus using keyboard
-                return false;
-            },
-            select: function( event, ui ) {
-                $('#editparent').val(ui.item.id);
+        $('#taskedit_parent_btn').on('click', function(){
+            openParentPicker();
+            return false;
+        });
+
+        $('#parentpickerSearch').keyup(function(event){
+            if (event.keyCode == 27) return;
+            clearTimeout(mtt.timers.searchParentPicker);
+            mtt.timers.searchParentPicker = setTimeout(function(){
+                loadParentSuggestions(document.getElementById('parentpickerSearch').value);
+            }, 300);
+        })
+        .keydown(function(event){
+            if (event.keyCode == 27) {
+                if (this.value === '') return;
+                this.value = '';
+                clearTimeout(mtt.timers.searchParentPicker);
+                loadParentSuggestions('');
                 return false;
             }
         });
 
-        $('#editparent').on('focus', function(){
-            $(this).autocomplete('search', $(this).val());
-        });
-        $('#editparent').on('input', function(){
-            updateEditorSubtasksVisibility();
+        $('#parentpickercontent').on('click', 'li[data-task-id]', function(event){
+            if ($(this).is('.mtt-item-disabled')) {
+                return false;
+            }
+            const taskId = parseInt(this.dataset.taskId) || 0;
+            if (!taskId) {
+                return false;
+            }
+            if ($(this).hasClass('parent-picker-current')) {
+                setEditorParent(0, '');
+                flag.editFormChanged = true;
+                if (mtt.menus.parentPicker) mtt.menus.parentPicker.close();
+                return false;
+            }
+            setEditorParent(taskId, this.dataset.title || '');
+            flag.editFormChanged = true;
+            if (mtt.menus.parentPicker) mtt.menus.parentPicker.close();
+            return false;
         });
 
         $('#attachsubtaskSearch').keyup(function(event){
@@ -2607,7 +2611,8 @@ function editTask(id)
     form.duedate.value = item.duedate;
     form.prio.value = item.prio;
     const parentId = parseInt(item.parentId) || 0;
-    form.parentId.value = parentId ? parentId : '';
+    const cachedParent = parentId && taskList[parentId] ? taskList[parentId] : null;
+    setEditorParent(parentId, cachedParent ? cachedParent.titleText : '');
     $('#taskedit_id').text('#' + item.id).attr('href', mtt.urlForTask(item.id));
     $('#taskedit_info .date-created-value').text(item.date).attr('title', item.dateFull);;
     if (item.isEdited && !item.compl) {
@@ -2627,9 +2632,7 @@ function editTask(id)
     showEditForm();
     $('#taskedit_parent_row').toggle(flag.canManageList && !item.subtasksTotal);
     updateEditorSubtasksVisibility();
-    if (parentId === 0) {
-        loadEditorSubtasks(parseInt(item.id) || 0);
-    }
+    loadEditorSubtasks(parseInt(item.id) || 0, parentId > 0);
     return false;
 };
 
@@ -2642,7 +2645,9 @@ function clearEditForm()
     form.duedate.value = '';
     form.prio.value = '0';
     form.id.value = '';
-    form.parentId.value = '';
+    form.parent_id.value = '';
+    editorParent = null;
+    updateEditorParentButton();
     clearEditSubtasksList();
 };
 
@@ -2680,7 +2685,9 @@ function showEditForm(isAdd, listId, replaceCurrent)
     clearEditSubtasksList();
     let form = document.getElementById('taskedit_form');
     $('#taskedit_prio_row,#taskedit_duedate_row,#taskedit_tags_row,#taskedit_parent_row').toggle(flag.canManageList);
-    $("#editparent").autocomplete('close');
+    if (mtt.menus.parentPicker) {
+        mtt.menus.parentPicker.close();
+    }
     if (mtt.menus.attachSubtasks) {
         mtt.menus.attachSubtasks.close();
     }
@@ -2734,7 +2741,6 @@ function showEditForm(isAdd, listId, replaceCurrent)
 function saveTask(form)
 {
     $("#edittags").autocomplete('close');
-    $("#editparent").autocomplete('close');
     if (flag.readOnly)
         return false;
     if (form.isadd.value != 0)
@@ -2751,7 +2757,7 @@ function saveTask(form)
     mtt.db.request( 'editTask', {
             id: form.id.value, title: form.task.value, note: form.note.value,
             prio: form.prio.value, tags: form.tags.value, duedate: duedate,
-            parentId: form.parentId.value
+            parentId: form.parent_id.value
         },
         function(json) {
             if (!json.total) {
@@ -2982,7 +2988,7 @@ function submitFullTask(form)
             prio: form.prio.value,
             tags: form.tags.value,
             duedate: duedate,
-            parentId: form.parentId.value
+            parentId: form.parent_id.value
         },
         function(json) {
             if (!json.total) {
@@ -3579,20 +3585,110 @@ function updateEditorSubtasksVisibility()
     const form = document.getElementById('taskedit_form');
     const taskId = parseInt(form.id.value) || 0;
     const task = taskId ? taskList[taskId] : null;
-    const canShow = !!task && flag.canManageList && !task.parentId && !(form.parentId.value || '').trim();
+    const canShow = !!task && flag.canManageList && !task.parentId && !(form.parent_id.value || '').trim();
     $('#taskedit_subtasks_block').toggle(canShow);
 };
 
-function loadEditorSubtasks(taskId)
+let editorParent = null;
+
+function setEditorParent(parentId, titleText)
+{
+    const id = parseInt(parentId) || 0;
+    editorParent = id ? { id: id, titleText: titleText || '' } : null;
+    const form = document.getElementById('taskedit_form');
+    if (form) {
+        form.parent_id.value = id ? id : '';
+    }
+    updateEditorParentButton();
+    updateEditorSubtasksVisibility();
+}
+
+function updateEditorParentButton()
+{
+    const $title = $('#taskedit_parent_btn .title');
+    $title.empty();
+    if (editorParent && editorParent.id) {
+        $title.append($('<span class="parent-button-id"></span>').text('#' + editorParent.id));
+        if (editorParent.titleText) {
+            $title.append($('<span class="parent-button-title"></span>').text(editorParent.titleText));
+        }
+    }
+    else {
+        $title.text(mtt.lang.get('parent_none'));
+    }
+}
+
+function loadEditorSubtasks(taskId, loadParent)
 {
     if (!taskId) return;
     const form = document.getElementById('taskedit_form');
-    mtt.db.request('taskRelationships', {id: taskId, noParent: 1}, function(json) {
+    mtt.db.request('taskRelationships', {id: taskId, noParent: loadParent ? 0 : 1}, function(json) {
         if (mtt.pages.curPageId() !== 'taskedit') return;
         if (!form.id.value || parseInt(form.id.value) !== taskId) return;
+        if (loadParent) {
+            const parent = json && json.parent ? json.parent : null;
+            setEditorParent(parent ? parent.id : 0, parent ? parent.titleText : '');
+        }
         renderEditorSubtasks(json && json.subtasks ? json.subtasks : []);
     });
 };
+
+function openParentPicker()
+{
+    const caller = document.getElementById('taskedit_parent_btn');
+    if (!mtt.menus.parentPicker) {
+        mtt.menus.parentPicker = new mttMenu('parentpickercontainer', {
+            beforeShow: function() {
+                const search = document.getElementById('parentpickerSearch');
+                if (search) search.value = '';
+                loadParentSuggestions('');
+            },
+            onClose: function() {
+                $('#parentpickercontent').html('');
+            }
+        });
+    }
+    mtt.menus.parentPicker.show(caller);
+}
+
+function loadParentSuggestions(q)
+{
+    const form = document.getElementById('taskedit_form');
+    const taskId = parseInt(form.id.value) || 0;
+    const task = taskId ? taskList[taskId] : null;
+    const listId = taskId ? (task ? task.listId : 0) : getNewTaskListId();
+    if (!listId || listId == -1) {
+        renderParentSuggestions([]);
+        return;
+    }
+    mtt.db.request('suggestParent', {list:listId, q:q, exclude:taskId}, function(json){
+        if (!mtt.menus.parentPicker || !mtt.menus.parentPicker.isOpen) return;
+        renderParentSuggestions(json && json.list ? json.list : []);
+    });
+}
+
+function renderParentSuggestions(items)
+{
+    let content = '';
+    if (editorParent && editorParent.id) {
+        const title = editorParent.titleText || '';
+        content += `<li class="mtt-item-checked parent-picker-current" data-task-id="${editorParent.id}" data-title="${escapeHtml(title)}">` +
+            `<div class="menu-icon parent-picker-clear"></div><span class="parent-picker-id">#${editorParent.id}</span> ${escapeHtml(title)}</li>`;
+    }
+    for (const item of items) {
+        const id = parseInt(item.id) || 0;
+        if (!id || (editorParent && editorParent.id === id)) continue;
+        // item.title is escaped with htmlspecialchars()
+        content += `<li data-task-id="${id}" data-title="${escapeHtml(item.titleText || '')}"><div class="menu-icon"></div><span class="parent-picker-id">#${id}</span> ${item.title}</li>`;
+    }
+    if (content === '') {
+        content = `<li class="mtt-item-disabled">${mtt.lang.get('noTasks')}</li>`;
+    }
+    $('#parentpickercontent').html(content);
+    if (mtt.menus.parentPicker && mtt.menus.parentPicker.isOpen) {
+        mtt.menus.parentPicker.reposition();
+    }
+}
 
 function renderEditorSubtasks(items)
 {
@@ -3613,6 +3709,7 @@ function renderEditorSubtasks(items)
         $list.append($li);
     });
     $('#taskedit_subtasks_count').text(completed + ' / ' + items.length);
+    $('#taskedit_parent_row').toggle(flag.canManageList && items.length === 0);
 };
 
 function openAttachSubtaskMenu()
@@ -3651,7 +3748,7 @@ function renderAttachSubtasks(items)
     let content = '';
     for (const item of items) {
         // item.title is escaped with htmlspecialchars()
-        content += `<li data-task-id="${parseInt(item.id, 10)}"><div class="menu-icon"></div>#${parseInt(item.id, 10)} ${item.title}</li>`;
+        content += `<li data-task-id="${parseInt(item.id)}"><div class="menu-icon"></div><span class="subtask-picker-id">#${parseInt(item.id)}</span> ${item.title}</li>`;
     }
     if (content === '') {
         content = `<li class="mtt-item-disabled">${mtt.lang.get('noTasks')}</li>`;
@@ -3742,7 +3839,7 @@ function createSubtaskFromEditor()
     if (!parent || !flag.canManageList || !flag.canCreateTasks) return;
     const go = function() {
         showEditForm(true, parent.listId, true);
-        document.getElementById('taskedit_form').parentId.value = parent.id;
+        setEditorParent(parent.id, parent.titleText);
     };
     if (flag.editFormChanged) {
         mttConfirm(mtt.lang.get('confirmLeave'), function(){ go(); });

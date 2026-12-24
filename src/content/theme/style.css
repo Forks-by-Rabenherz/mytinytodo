@@ -1349,42 +1349,50 @@ textarea.form-input.inmax {
   margin-left: 0.5em;
 }
 #seltaskstagscontainer,
-#attachsubtaskcontainer {
+#attachsubtaskcontainer,
+#parentpickercontainer {
   min-width: 12rem;
   max-width: min(40rem, 90vw);
 }
 #seltaskstagscontainer > ul,
-#attachsubtaskcontainer > ul {
+#attachsubtaskcontainer > ul,
+#parentpickercontainer > ul {
   max-height: 70vh;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 #seltaskstagscontainer .actions,
-#attachsubtaskcontainer .actions {
+#attachsubtaskcontainer .actions,
+#parentpickercontainer .actions {
   display: flex;
   align-items: center;
   border-bottom: 1px solid var(--color-menu-border);
   padding: 5px;
 }
 #seltaskstagscontainer .filterbar,
-#attachsubtaskcontainer .filterbar {
+#attachsubtaskcontainer .filterbar,
+#parentpickercontainer .filterbar {
   flex-grow: 1;
   text-align: center;
 }
 #seltaskstagsSearch,
-#attachsubtaskSearch {
+#attachsubtaskSearch,
+#parentpickerSearch {
   /*margin-left: 0.5rem;*/
   width:100%;
   box-sizing: border-box;
 }
-#attachsubtaskcontainer {
+#attachsubtaskcontainer,
+#parentpickercontainer {
   min-width: min(400px, 90vw);
   box-sizing: border-box;
 }
-#attachsubtaskcontent {
+#attachsubtaskcontent,
+#parentpickercontent {
   min-height: min(13rem, 70vh);
 }
-#attachsubtaskcontent li {
+#attachsubtaskcontent li,
+#parentpickercontent li {
   white-space: normal;
   overflow: visible;
   text-overflow: clip;
@@ -1393,7 +1401,8 @@ textarea.form-input.inmax {
   padding-top: 0.35rem;
   padding-bottom: 0.35rem;
 }
-#attachsubtaskcontent li::after {
+#attachsubtaskcontent li::after,
+#parentpickercontent li::after {
   content: '';
   position: absolute;
   left: 28px;
@@ -1402,12 +1411,68 @@ textarea.form-input.inmax {
   border-bottom: 1px solid var(--color-menu-border);
 }
 #attachsubtaskcontent li:last-child::after,
-#attachsubtaskcontent li.mtt-item-disabled::after {
+#attachsubtaskcontent li.mtt-item-disabled::after,
+#parentpickercontent li:last-child::after,
+#parentpickercontent li.mtt-item-disabled::after {
   display: none;
 }
 #attachsubtaskcontent li:hover::after,
-#attachsubtaskcontent li.mtt-menu-item-active::after {
+#attachsubtaskcontent li.mtt-menu-item-active::after,
+#parentpickercontent li:hover::after,
+#parentpickercontent li.mtt-menu-item-active::after {
   display: none;
+}
+#parentpickercontent li.parent-picker-current {
+  font-weight: 600;
+}
+#parentpickercontent li.parent-picker-current .parent-picker-clear {
+  cursor: pointer;
+}
+#parentpickercontent .parent-picker-id {
+  color: var(--color-text-reduced3);
+  margin-right: 4px;
+}
+#attachsubtaskcontent .subtask-picker-id {
+  color: var(--color-text-reduced3);
+  margin-right: 4px;
+}
+#taskedit_parent_row {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  max-width: 100%;
+}
+#taskedit_parent_row .h {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+#taskedit_parent_btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+  color: var(--color-text-default);
+  background-color: var(--color-input-bg);
+  border: 1px solid var(--color-border-default);
+  border-radius: 2px;
+}
+#taskedit_parent_btn .title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#taskedit_parent_btn .parent-button-id {
+  color: var(--color-text-reduced2);
+  margin-right: 4px;
+}
+#taskedit_parent_btn .arrdown2 {
+  flex: 0 0 auto;
 }
 #seltaskstagsAllLists:disabled + label {
   opacity: 0.6;
