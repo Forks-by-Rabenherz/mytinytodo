@@ -1432,9 +1432,15 @@ textarea.form-input.inmax {
   color: var(--color-text-reduced3);
   margin-right: 4px;
 }
+#parentpickercontent li:hover .parent-picker-id {
+  color: var(--color-menu-text-hover);
+}
 #attachsubtaskcontent .subtask-picker-id {
   color: var(--color-text-reduced3);
   margin-right: 4px;
+}
+#attachsubtaskcontent li:hover .subtask-picker-id {
+  color: var(--color-menu-text-hover);
 }
 #taskedit_parent_row {
   display: flex;
