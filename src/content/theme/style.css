@@ -285,7 +285,7 @@ h1.page-title .page-title-right {
 #mtt.no-need-auth .mtt-need-auth-enabled { display:none; }
 
 .form-input {
-  padding: 4px;
+  padding: 5px;
   border: 1px solid var(--color-border-default);
   background-color: var(--color-input-bg);
   border-radius: 2px;
@@ -294,7 +294,7 @@ h1.page-title .page-title-right {
 select.form-input {
   appearance: none;
   -webkit-appearance: none; -moz-appearance: none;
-  background: var(--color-input-bg) var(--svg-select) no-repeat top 4px right 5px;
+  background: var(--color-input-bg) var(--svg-select) no-repeat top 5px right 5px;
   background-size: 1rem 1rem;
   padding-right: calc(1rem + 10px);
 }
@@ -310,7 +310,7 @@ select.form-input {
 }
 .form-bottom-buttons > * {
   min-width: 4rem;
-  padding: 4px 6px;
+  padding: 5px 6px;
   margin: 0 6px;
   background-color: var(--color-submit);
   border: 1px solid var(--color-border-default);
@@ -663,7 +663,7 @@ select.form-input {
 }
 .mtt-taskbox {
   position:relative;
-  padding-left:26px; /*input padding+border=1+4+20+1*/
+  padding-left:29px; /*input padding+border=1+5+22+1*/
   flex-grow:1;
   max-width:430px;
 }
@@ -671,19 +671,19 @@ select.form-input {
   color: var(--color-text-reduced);
   background: var(--color-bg);
   height:1.35rem;
-  padding:2px 4px;
-  padding-right:20px;
+  padding:5px;
+  padding-right:22px;
   border:1px solid var(--color-border-default);
   border-radius:3px;
   width:100%;
-  margin-left:-26px; /*input padding+border*/
+  margin-left:-29px; /*input padding+border*/
 }
 #mtt.show-all-tasks .taskbox-c,
 #mtt.readonly .taskbox-c {
   visibility: hidden;
 }
 #newtask_submit {
-  right:4px;
+  right:5px;
 }
 
 .mtt-taskbox-icon {
@@ -715,10 +715,10 @@ select.form-input {
   color: var(--color-text-reduced);
   background: var(--color-bg);
   height:1.35rem;
-  padding:2px 20px;
-  padding-left:28px;
+  padding:5px 21px;
+  padding-left:29px;
   width:100%;
-  margin-left:-50px; /*padding+border=1+28+20+1*/
+  margin-left:-52px; /*padding+border=1+29+21+1*/
   border:1px solid var(--color-border-default);
   border-radius:10px;
 }
@@ -726,7 +726,7 @@ select.form-input {
 
 .mtt-searchbox {
   position:relative;
-  padding-left:50px; /*input padding+border*/
+  padding-left:52px; /*input padding+border*/
 }
 .mtt-searchbox-icon {
   position:absolute; top:50%; margin-top:-8px;
@@ -735,12 +735,12 @@ select.form-input {
 }
 .mtt-searchbox-icon.mtt-icon-search {
   width:24px; height:16px;
-  left:4px;
+  left:5px;
   mask: var(--svg-search) no-repeat; -webkit-mask: var(--svg-search) no-repeat;
   background-color: var(--color-btn-reduced);
 }
 .mtt-searchbox-icon.mtt-icon-cancelsearch {
-  right:4px;
+  right:5px;
   mask: url(images/search-cancel.svg) no-repeat; -webkit-mask: url(images/search-cancel.svg) no-repeat;
   background-color: var(--color-btn-reduced);
   transition: background-color 0.1s ease-in;
@@ -846,7 +846,7 @@ h1.page-title a.mtt-back-button {
   display:unset;
 }
 #total_selected {
-  padding: 4px; /* same as #taskview.mtt-menu-button */
+  padding: 5px; /* same as #taskview.mtt-menu-button */
 }
 
 /* Tasklist */
@@ -1222,7 +1222,7 @@ textarea.form-input.inmax {
   align-items: center;
   gap: 4px;
   min-width: 4rem;
-  padding: 4px 6px;
+  padding: 5px 6px;
   margin: 6px 0 0 0;
   background-color: var(--color-submit);
   border: 1px solid var(--color-border-default);
@@ -1335,7 +1335,7 @@ textarea.form-input.inmax {
   position: relative;
   width: 16px;
   height: 16px;
-  padding: 4px;
+  padding: 5px;
   margin-left: 0.5em;
 }
 #seltasksbtn span {
@@ -1644,7 +1644,7 @@ textarea.form-input.inmax {
   user-select: none;
   -webkit-user-select: none;
   cursor:pointer;
-  padding:4px;
+  padding:5px;
   transition:background-color 0.1s ease-in;
 }
 .mtt-menu-button:hover,
@@ -1693,9 +1693,9 @@ textarea.form-input.inmax {
   -webkit-appearance: none; -moz-appearance: none;
   outline: none;
   margin: 0 0.25rem;
-  padding: 4px;
+  padding: 5px;
   border-radius: 3px;
-  background: var(--color-input-bg) var(--svg-select) no-repeat top 4px right 5px;
+  background: var(--color-input-bg) var(--svg-select) no-repeat top 5px right 5px;
   border: 1px solid var(--color-menu-border);
   background-size: 1rem 1rem;
   padding-right: calc(1rem + 6px);
@@ -1888,7 +1888,7 @@ li.mtt-item-hidden { display:none; }
 .mtt-settings-table textarea,
 .mtt-settings-upload-button,
 .mtt-settings-button {
-  padding: 3px;
+  padding: 5px;
   border: 1px solid var(--color-border-default);
   border-radius: 2px;
   background-color: var(--color-input-bg);
@@ -1909,7 +1909,7 @@ li.mtt-item-hidden { display:none; }
 .mtt-settings-table select {
   appearance: none;
   -webkit-appearance: none; -moz-appearance: none;
-  background: var(--color-input-bg) var(--svg-select) no-repeat top 4px right 5px;
+  background: var(--color-input-bg) var(--svg-select) no-repeat top 5px right 5px;
   background-size: 1rem 1rem;
   padding-right: calc(1rem + 10px);
 }
@@ -1925,7 +1925,7 @@ li.mtt-item-hidden { display:none; }
 .mtt-settings-table button,
 .mtt-settings-upload-button,
 .mtt-settings-button {
-  padding: 3px 6px;
+  padding: 5px 6px;
   border-radius: 3px;
 }
 .mtt-settings-table button:hover,
@@ -1935,7 +1935,7 @@ li.mtt-item-hidden { display:none; }
 .mtt-settings-table .form-bottom-buttons button,
 .mtt-settings-table .form-row-buttons button {
   min-width: 4rem;
-  padding: 4px 6px;
+  padding: 5px 6px;
   background-color: var(--color-submit);
   border: 1px solid var(--color-border-default);
   border-radius: 3px;
@@ -1957,7 +1957,7 @@ li.mtt-item-hidden { display:none; }
 }
 .mtt-settings-table table th,
 .mtt-settings-table table td {
-  padding: 5px;
+  padding: 6px;
 }
 
 
@@ -1990,7 +1990,7 @@ li.mtt-item-hidden { display:none; }
   width: 100%;
 }
 #modal input {
-  padding: 3px;
+  padding: 5px;
   border: 1px solid var(--color-border-default);
   border-radius: 2px;
 }
@@ -2037,8 +2037,8 @@ li.mtt-item-hidden { display:none; }
     text-overflow: ellipsis; /* min-width of parent flex is required for this */
   }
 
-  .mtt-img-button { padding:4px; }
-  .mtt-menu-button { padding:4px; }
+  .mtt-img-button { padding:5px; }
+  .mtt-menu-button { padding:5px; }
   h1.page-title a.mtt-back-button {
     width: 2rem;
   }

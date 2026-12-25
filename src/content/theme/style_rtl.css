@@ -23,13 +23,13 @@ body { direction:rtl; }
     clip-path: polygon(100% 0, 0 0, 100% 100%);
 }
 
-#task { padding-left:20px; padding-right:4px; }
+#task { padding-left:22px; padding-right:5px; }
 .mtt-taskbox-icon { left:2px; right:auto; transform:rotateY(180deg); }
 #newtask_adv { margin-left:0; margin-right:0.5rem; transform:rotateY(180deg); }
-#newtask_submit { left:4px; right:auto; }
-.mtt-searchbox-icon.mtt-icon-search  { right:4px; left:auto; }
-.mtt-searchbox-icon.mtt-icon-cancelsearch { left:4px; right:auto; }
-#search { padding-right:28px; padding-left:20px; }
+#newtask_submit { left:5px; right:auto; }
+.mtt-searchbox-icon.mtt-icon-search  { right:5px; left:auto; }
+.mtt-searchbox-icon.mtt-icon-cancelsearch { left:5px; right:auto; }
+#search { padding-right:29px; padding-left:21px; }
 
 #tagcloudbtn { margin-left:0; margin-right:auto; }
 h1.page-title .page-title-right { margin-left:0; margin-right:auto; }
@@ -59,13 +59,13 @@ h1.page-title a.mtt-back-button { transform:rotate(180deg); }
 .alltags-cell { padding-left:0; padding-right:5px; }
 
 select.form-input {
-  background-position: top 4px left 5px;
-  padding-right: 4px;
+  background-position: top 5px left 5px;
+  padding-right: 5px;
   padding-left: calc(1rem + 10px);
 }
 .mtt-settings-table select {
-  background-position: top 4px left 5px;
-  padding-right: 3px;
+  background-position: top 5px left 5px;
+  padding-right: 5px;
   padding-left: calc(1rem + 10px);
 }
 .ui-datepicker select {
@@ -74,8 +74,8 @@ select.form-input {
   padding-left: calc(1rem + 7px);
 }
 #pagination > select {
-  background-position: top 4px left 5px;
-  padding-right: 4px;
+  background-position: top 5px left 5px;
+  padding-right: 5px;
   padding-left: calc(1rem + 6px);
 }
 
