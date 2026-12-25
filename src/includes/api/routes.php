@@ -16,7 +16,6 @@ return [
         'GET'     => [ ListsController::class , 'getId' ],
         'PUT'     => [ ListsController::class , 'putId' ],
         'DELETE'  => [ ListsController::class , 'deleteId' ],
-        'POST'    => [ ListsController::class , 'putId' ], //compatibility
     ],
     '/user/([^/]+)/lists' => [
         'GET'  => [ ListsController::class , 'get' ]    # lists of specific user
@@ -34,7 +33,6 @@ return [
         'GET'     => [ TasksController::class , 'getId' ],
         'PUT'     => [ TasksController::class , 'putId' ],
         'DELETE'  => [ TasksController::class , 'deleteId' ],
-        'POST'    => [ TasksController::class , 'putId' ], //compatibility
     ],
     '/tasks/(-?\d+)/position' => [
         'PUT'     => [ TasksController::class , 'putPosition' ],
@@ -81,6 +79,5 @@ return [
     '/ext-settings/(.+)' => [
         'GET'     => [ ExtSettingsController::class , 'get', false, ApiApplication::API_OWNER_CONTROLPANEL ],
         'PUT'     => [ ExtSettingsController::class , 'put', false, ApiApplication::API_OWNER_CONTROLPANEL ],
-        'POST'    => [ ExtSettingsController::class , 'put', false, ApiApplication::API_OWNER_CONTROLPANEL ], //compatibility
     ]
 ];

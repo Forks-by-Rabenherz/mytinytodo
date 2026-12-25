@@ -163,19 +163,21 @@ MytinytodoAjaxApi.prototype = {
 
 
     editTask(params, callback) {
+        const data = {
+            action: 'edit',
+            title: params.title,
+            note: params.note,
+            prio: params.prio,
+            tags: params.tags,
+            duedate: params.duedate,
+            parentId: params.parentId,
+        };
+        if (!this.useREST) data['_method'] = 'PUT';
         $.ajax({
             url: mytinytodo.apiUrl + 'tasks/' + encodeURIComponent(params.id),
             method: this.useREST ? 'PUT' : 'POST',
             contentType : 'application/json',
-            data: JSON.stringify({
-                action: 'edit',
-                title: params.title,
-                note: params.note,
-                prio: params.prio,
-                tags: params.tags,
-                duedate: params.duedate,
-                parentId: params.parentId,
-            }),
+            data: JSON.stringify(data),
             success: callback,
             dataType: 'json'
         });
@@ -183,14 +185,16 @@ MytinytodoAjaxApi.prototype = {
 
 
     editNote(params, callback) {
+        const data = {
+            action: 'note',
+            note: params.note
+        };
+        if (!this.useREST) data['_method'] = 'PUT';
         $.ajax({
             url: mytinytodo.apiUrl + 'tasks/' + encodeURIComponent(params.id),
             method: this.useREST ? 'PUT' : 'POST',
             contentType : 'application/json',
-            data: JSON.stringify({
-                action: 'note',
-                note: params.note
-            }),
+            data: JSON.stringify(data),
             success: callback,
             dataType: 'json'
         });
@@ -198,14 +202,16 @@ MytinytodoAjaxApi.prototype = {
 
 
     completeTask(params, callback) {
+        const data = {
+            action: 'complete',
+            compl: params.compl
+        };
+        if (!this.useREST) data['_method'] = 'PUT';
         $.ajax({
             url: mytinytodo.apiUrl + 'tasks/' + encodeURIComponent(params.id),
             method: this.useREST ? 'PUT' : 'POST',
             contentType : 'application/json',
-            data: JSON.stringify({
-                action: 'complete',
-                compl: params.compl
-            }),
+            data: JSON.stringify(data),
             success: callback,
             dataType: 'json'
         });
@@ -213,13 +219,15 @@ MytinytodoAjaxApi.prototype = {
 
 
     deleteTask(params, callback) {
+        const data = {
+            action: 'delete',
+        };
+        if (!this.useREST) data['_method'] = 'DELETE';
         $.ajax({
             url: mytinytodo.apiUrl + 'tasks/' + encodeURIComponent(params.id),
             method: this.useREST ? 'DELETE' : 'POST',
             contentType : 'application/json', // contentType and data are required if method is POST
-            data: JSON.stringify({
-                action: 'delete',
-            }),
+            data: JSON.stringify(data),
             success: callback,
             dataType: 'json'
         });
@@ -227,14 +235,16 @@ MytinytodoAjaxApi.prototype = {
 
 
     setTaskPriority(params, callback) {
+        const data = {
+            action: 'priority',
+            prio: params.priority,
+        };
+        if (!this.useREST) data['_method'] = 'PUT';
         $.ajax({
             url: mytinytodo.apiUrl + 'tasks/' + encodeURIComponent(params.id),
             method: this.useREST ? 'PUT' : 'POST',
             contentType : 'application/json',
-            data: JSON.stringify({
-                action: 'priority',
-                prio: params.priority,
-            }),
+            data: JSON.stringify(data),
             success: callback,
             dataType: 'json'
         });
@@ -317,15 +327,17 @@ MytinytodoAjaxApi.prototype = {
     },
 
     moveTask(params, callback) {
+        const data = {
+            action: 'move',
+            from: params.from,
+            to: params.to
+        };
+        if (!this.useREST) data['_method'] = 'PUT';
         $.ajax({
             url: mytinytodo.apiUrl + 'tasks/' + encodeURIComponent(params.id),
             method: this.useREST ? 'PUT' : 'POST',
             contentType : 'application/json',
-            data: JSON.stringify({
-                action: 'move',
-                from: params.from,
-                to: params.to
-            }),
+            data: JSON.stringify(data),
             success: callback,
             dataType: 'json'
         });
@@ -407,126 +419,144 @@ MytinytodoAjaxApi.prototype = {
     },
 
     deleteList(params, callback) {
+        const data = {
+            action: 'delete',
+        };
+        if (!this.useREST) data['_method'] = 'DELETE';
         $.ajax({
             url: mytinytodo.apiUrl + 'lists/' + encodeURIComponent(params.list),
             method: this.useREST ? 'DELETE' : 'POST',
             contentType : 'application/json', // contentType and data are required if method is POST
-            data: JSON.stringify({
-                action: 'delete',
-            }),
+            data: JSON.stringify(data),
             success: callback,
             dataType: 'json'
         });
     },
 
     renameList(params, callback) {
+        const data = {
+            action: 'rename',
+            name: params.name,
+        };
+        if (!this.useREST) data['_method'] = 'PUT';
         $.ajax({
             url: mytinytodo.apiUrl + 'lists/' + encodeURIComponent(params.list),
             method: this.useREST ? 'PUT' : 'POST',
             contentType : 'application/json',
-            data: JSON.stringify({
-                action: 'rename',
-                name: params.name,
-            }),
+            data: JSON.stringify(data),
             success: callback,
             dataType: 'json'
         });
     },
 
     setSort(params, callback) {
+        const data = {
+            action: 'sort',
+            name: params.name,
+            sort: params.sort
+        };
+        if (!this.useREST) data['_method'] = 'PUT';
         $.ajax({
             url: mytinytodo.apiUrl + 'lists/' + encodeURIComponent(params.list),
             method: this.useREST ? 'PUT' : 'POST',
             contentType : 'application/json',
-            data: JSON.stringify({
-                action: 'sort',
-                name: params.name,
-                sort: params.sort
-            }),
+            data: JSON.stringify(data),
             success: callback,
             dataType: 'json'
         });
     },
 
     publishList(params, callback) {
+        const data = {
+            action: 'publish',
+            publish: params.publish,
+        };
+        if (!this.useREST) data['_method'] = 'PUT';
         $.ajax({
             url: mytinytodo.apiUrl + 'lists/' + encodeURIComponent(params.list),
             method: this.useREST ? 'PUT' : 'POST',
             contentType : 'application/json',
-            data: JSON.stringify({
-                action: 'publish',
-                publish: params.publish,
-            }),
+            data: JSON.stringify(data),
             success: callback,
             dataType: 'json'
         });
     },
 
     enableFeedKey(params, callback) {
+        const data = {
+            action: 'enableFeedKey',
+            enable: params.enable,
+        };
+        if (!this.useREST) data['_method'] = 'PUT';
         $.ajax({
             url: mytinytodo.apiUrl + 'lists/' + encodeURIComponent(params.list),
             method: this.useREST ? 'PUT' : 'POST',
             contentType : 'application/json',
-            data: JSON.stringify({
-                action: 'enableFeedKey',
-                enable: params.enable,
-            }),
+            data: JSON.stringify(data),
             success: callback,
             dataType: 'json'
         });
     },
 
     setShowNotesInList(params, callback) {
+        const data = {
+            action: 'showNotes',
+            shownotes: params.shownotes,
+        };
+        if (!this.useREST) data['_method'] = 'PUT';
         $.ajax({
             url: mytinytodo.apiUrl + 'lists/' + encodeURIComponent(params.list),
             method: this.useREST ? 'PUT' : 'POST',
             contentType : 'application/json',
-            data: JSON.stringify({
-                action: 'showNotes',
-                shownotes: params.shownotes,
-            }),
+            data: JSON.stringify(data),
             success: callback,
             dataType: 'json'
         });
     },
 
     setHideList(params, callback) {
+        const data = {
+            action: 'hide',
+            hide: params.hide,
+            order: params.order,
+        };
+        if (!this.useREST) data['_method'] = 'PUT';
         $.ajax({
             url: mytinytodo.apiUrl + 'lists/' + encodeURIComponent(params.list),
             method: this.useREST ? 'PUT' : 'POST',
             contentType : 'application/json',
-            data: JSON.stringify({
-                action: 'hide',
-                hide: params.hide,
-                order: params.order,
-            }),
+            data: JSON.stringify(data),
             success: callback,
             dataType: 'json'
         });
     },
 
     changeListOrder(params, callback) {
+        const data = {
+            action: 'order',
+            order: params.order
+        };
+        if (!this.useREST) data['_method'] = 'PUT';
         $.ajax({
             url: mytinytodo.apiUrl + 'lists',
             method: this.useREST ? 'PUT' : 'POST',
             contentType : 'application/json',
-            data: JSON.stringify({
-                action: 'order',
-                order: params.order
-            }),
+            data: JSON.stringify(data),
             success: callback,
             dataType: 'json'
         });
     },
 
     clearCompletedInList(params, callback) {
+        const data = {
+            action: 'clearCompleted',
+        };
+        if (!this.useREST) data['_method'] = 'PUT';
         $.ajax({
             url: mytinytodo.apiUrl + 'lists/' + encodeURIComponent(params.list),
             method: this.useREST ? 'PUT' : 'POST',
             contentType : 'application/json',
-            data: JSON.stringify({
-                action: 'clearCompleted',
-            }),
+            data: JSON.stringify(data),
             success: callback,
             dataType: 'json'
         });
