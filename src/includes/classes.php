@@ -415,6 +415,15 @@ abstract class ApiController
     }
 
     /**
+     * Abort the request with a JSON error response.
+     * @param array<string, mixed> $extra additional fields of the error payload
+     */
+    protected function failRequest(int $code, string $error, array $extra = []): never
+    {
+        throw new HttpException($code, array_merge(['ok' => false, 'total' => 0, 'error' => $error], $extra));
+    }
+
+    /**
      * Resolve an optional /user/{username}/... route parameter and set it as
      * the owner of the requested data.
      *

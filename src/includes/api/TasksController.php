@@ -384,11 +384,7 @@ class TasksController extends ApiController {
             }
         }
         if (count($ids) === 0)  {
-            return  [
-                'ok' => false,
-                'total' => 0,
-                'error' => "Failed to move tasks",
-            ];
+            $this->failRequest(409, "Failed to move tasks");
         }
         return [
             'ok' => true,
@@ -435,11 +431,7 @@ class TasksController extends ApiController {
             MTTNotificationCenter::postNotification(MTTNotification::didCreateTask, $copy);
         }
         if (count($ids) === 0) {
-            return [
-                'ok' => false,
-                'total' => 0,
-                'error' => "Failed to copy tasks",
-            ];
+            $this->failRequest(409, "Failed to copy tasks");
         }
         return [
             'ok' => true,
@@ -884,24 +876,15 @@ class TasksController extends ApiController {
     }
 
     /**
-     * @return array{ok:false,total:0,error:string}
+     * @return never
      */
-    private function invalidParentResult(): array
+    private function failInvalidParent(): never
     {
-        return [
-            'ok' => false,
-            'total' => 0,
-            'error' => "Invalid parent task",
-        ];
+        $this->failRequest(400, "Invalid parent task");
     }
 
     private function newTaskInList(TaskList $list, int $authorId, string $authorUsername, bool $isOwner): ?array
     {
-        $failedResult = [
-            'ok' => false,
-            'total' => 0,
-            'error' => "Invalid argument"
-        ];
         $title = trim($this->req->jsonBody['title'] ?? '');
         $prio = 0;
         $tags = '';
@@ -911,7 +894,7 @@ class TasksController extends ApiController {
             {
                 $a = parseSmartSyntax($title);
                 if ($a === null) {
-                    return $failedResult;
+                    $this->failRequest(400, "Invalid argument");
                 }
                 $title = (string)$a['title'];
                 $prio = (int)$a['prio'];
@@ -925,7 +908,7 @@ class TasksController extends ApiController {
             }
         }
         if ($title == '') {
-            return $failedResult;
+            $this->failRequest(400, "Invalid argument");
         }
 
         $task = Task::create($title, $list->id, $authorId);
@@ -941,7 +924,7 @@ class TasksController extends ApiController {
         try {
             $repo->saveTask($task, $list);
         } catch (InvalidArgumentException $e) {
-            return $this->invalidParentResult();
+            $this->failInvalidParent();
         }
         MTTNotificationCenter::postNotification(MTTNotification::didCreateTask, $task);
 
@@ -956,11 +939,7 @@ class TasksController extends ApiController {
     {
         $title = trim($this->req->jsonBody['title'] ?? '');
         if ($title == '')
-            return [
-                'ok' => false,
-                'total' => 0,
-                'error' => "Invalid argument"
-            ];
+            $this->failRequest(400, "Invalid argument");
         $note = $this->req->jsonBody['note'] ?? '';
 
         $task = Task::create($title, $list->id, $authorId);
@@ -988,7 +967,7 @@ class TasksController extends ApiController {
         try {
             $repo->saveTask($task, $list);
         } catch (InvalidArgumentException $e) {
-            return $this->invalidParentResult();
+            $this->failInvalidParent();
         }
         MTTNotificationCenter::postNotification(MTTNotification::didCreateTask, $task);
 
@@ -1003,11 +982,7 @@ class TasksController extends ApiController {
     {
         $title = trim($this->req->jsonBody['title'] ?? '');
         if ($title == '')
-            return [
-                'ok' => false,
-                'total' => 0,
-                'error' => "Invalid argument"
-            ];
+            $this->failRequest(400, "Invalid argument");
         $note = $this->req->jsonBody['note'] ?? '';
 
         $task->setTitle($title);
@@ -1035,7 +1010,7 @@ class TasksController extends ApiController {
         try {
             $repo->saveTask($task, $list);
         } catch (InvalidArgumentException $e) {
-            return $this->invalidParentResult();
+            $this->failInvalidParent();
         }
 
         MTTNotificationCenter::postNotification(MTTNotification::didEditTask, [
@@ -1055,24 +1030,14 @@ class TasksController extends ApiController {
         #$fromId = (int)($this->req->jsonBody['from'] ?? 0);
         $toId = (int)($this->req->jsonBody['to'] ?? 0);
 
-        $failedResult = [
-            'ok' => false,
-            'total' => 0,
-            'error' => "Failed to move a task",
-        ];
-
         if ($toId <= 0 || $task->listId == $toId) {
-            return $failedResult;
+            $this->failRequest(400, "Failed to move a task");
         }
         $list = $this->access->checkAndGetListForWrite($toId, true);
 
         $repo = new TaskRepo(DBConnection::instance());
         if (!$repo->canMoveTask($task)) {
-            return [
-                'ok' => false,
-                'total' => 0,
-                'error' => "Task with parent or subtasks can not be moved",
-            ];
+            $this->failRequest(409, "Task with parent or subtasks can not be moved");
         }
 
         if ($task->setList($list)) {
@@ -1103,7 +1068,7 @@ class TasksController extends ApiController {
         try {
             $repo->updateTaskProperties($task);
         } catch (InvalidArgumentException $e) {
-            return $this->invalidParentResult();
+            $this->failInvalidParent();
         }
         MTTNotificationCenter::postNotification(MTTNotification::didEditTask, [
             'property' => 'parentId',

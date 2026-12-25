@@ -152,14 +152,18 @@ class ListsController extends ApiController {
     //TODO: rewrite
     private function createList(int $userId): ?array
     {
+        $name = $this->req->jsonBody['name'] ?? '';
+        if (!is_string($name)) {
+            $this->failRequest(400, "Malformed field: `name`");
+        }
         $repo = new ListRepo(DBConnection::instance());
-        $id = $repo->createList($this->req->jsonBody['name'] ?? '', $userId);
+        $id = $repo->createList($name, $userId);
         if (!$id)
-            return ['ok'=>false, 'total'=>0]; //error 400?
+            $this->failRequest(400, "Empty list name");
 
         $list = $repo->findRealListById($id);
         if (!$list)
-            return ['ok'=>false, 'total'=>0]; //error 500?
+            $this->failRequest(500, "Failed to create list");
         MTTNotificationCenter::postNotification(MTTNotification::didCreateList, $list);
 
         return [
@@ -171,7 +175,15 @@ class ListsController extends ApiController {
 
     private function renameList(TaskList $list): ?array
     {
-        $list->setName( trim($this->req->jsonBody['name'] ?? '') );
+        $name = $this->req->jsonBody['name'] ?? '';
+        if (!is_string($name)) {
+            $this->failRequest(400, "Malformed field: `name`");
+        }
+        try {
+            $list->setName(trim($name));
+        } catch (InvalidArgumentException $e) {
+            $this->failRequest(400, "Empty list name");
+        }
         $repo = new ListRepo(DBConnection::instance());
         return [
             'ok' => true,
@@ -284,7 +296,7 @@ class ListsController extends ApiController {
     {
         $order = $this->req->jsonBody['order'] ?? null;
         if (!$order || !is_array($order) || !array_is_list($order)) {
-            return ['ok'=>false, 'total'=>0]; //error 400?
+            $this->failRequest(400, "Invalid value of `order`");
         }
         $repo = new ListRepo(DBConnection::instance());
         $repo->updateListOrderOfUser($order, $userId);

@@ -78,7 +78,17 @@ EOD;
         }
         //$userError = '';
         $saved = $instance->saveSettings($this->req->jsonBody ?? [], $userMessage);
-        $a = [ 'saved' => (int)$saved, 'ok' => $saved ];
+        if (!$saved) {
+            $error = '' !== ($userMessage ?? '') ? (string)$userMessage : "Failed to save settings";
+            $a = [ 'ok' => false, 'saved' => 0, 'error' => $error ];
+            if ('' !== ($userMessage ?? '')) {
+                $a['msg'] = $userMessage;
+            }
+            $this->response->data = $a;
+            $this->response->code = 422;
+            return;
+        }
+        $a = [ 'saved' => 1, 'ok' => true ];
         if ('' !== ($userMessage ?? '')) {
             $a['msg'] = $userMessage;
         }
