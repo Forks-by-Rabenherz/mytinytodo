@@ -123,6 +123,19 @@ class ApiRequest
         $this->contentType = $_SERVER['CONTENT_TYPE'] ?? '';
     }
 
+    /**
+     * Checks if the given Content-Type header value means JSON (`application/json`,
+     * optional parameters like `charset=utf-8` are ignored).
+     */
+    static function isJsonContentType(string $contentType): bool
+    {
+        $contentType = strtolower(trim($contentType));
+        if (false !== $pos = strpos($contentType, ';')) {
+            $contentType = rtrim(substr($contentType, 0, $pos));
+        }
+        return $contentType === 'application/json';
+    }
+
     function decodeJsonBody() {
         $rawBody = file_get_contents('php://input');
         $this->jsonBody = json_decode( $rawBody, true, 10, JSON_INVALID_UTF8_SUBSTITUTE );

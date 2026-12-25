@@ -191,7 +191,7 @@ function check_token(): void
     }
     $token = access_token();
     if ($token == '' || !isset($_SERVER['HTTP_MTT_TOKEN']) || $_SERVER['HTTP_MTT_TOKEN'] !== $token) {
-        if (_server('CONTENT_TYPE') === 'application/json') {
+        if (ApiRequest::isJsonContentType(_server('CONTENT_TYPE'))) {
             throw new HttpException(403, [
                 'ok' => false,
                 'total' => 0,
@@ -299,7 +299,7 @@ function checkBasicAuth(): void
 {
     $user = userByBasicAuth();
     if (!$user) {
-        if (_server('CONTENT_TYPE') === 'application/json') {
+        if (ApiRequest::isJsonContentType(_server('CONTENT_TYPE'))) {
             throw new HttpException(401, ['ok' => false, 'error' => 'Authorization required', 'denied' => 1]);
         }
         throw new HttpException(401, "Authorization required\n", 'text/plain');

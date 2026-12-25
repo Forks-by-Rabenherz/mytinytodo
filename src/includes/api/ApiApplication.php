@@ -134,15 +134,21 @@ final class ApiApplication
 
     private function applyMethodOverride(ApiRequest $req): ?ApiResponse
     {
-        # Simulate REST API http methods
-        $contentType = strtolower($req->contentType);
-        if ($req->method !== 'GET' && str_starts_with($contentType, 'application/json')) {
+        # Decode JSON body for all non-GET requests
+        if ($req->method !== 'GET' && ApiRequest::isJsonContentType($req->contentType)) {
             $req->decodeJsonBody();
-            if (isset($req->jsonBody['_method'])) {
-                if (!is_string($req->jsonBody['_method'])) {
-                    return new ErrorApiResponse("Unexpected method", 500);
+            # Simulate REST API http methods.
+            # The `_method` field is allowed only in POST requests and only with the whitelisted values.
+            if ($req->method === 'POST' && array_key_exists('_method', $req->jsonBody)) {
+                $method = $req->jsonBody['_method'];
+                if (!is_string($method)) {
+                    return new ErrorApiResponse("Unexpected method", 400);
                 }
-                $req->method = strtoupper($req->jsonBody['_method']);
+                $method = strtoupper($method);
+                if (!in_array($method, ['PUT', 'PATCH', 'DELETE'], true)) {
+                    return new ErrorApiResponse("Unexpected method", 400);
+                }
+                $req->method = $method;
                 unset($req->jsonBody['_method']);
             }
         }
