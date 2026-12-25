@@ -16,7 +16,7 @@ class AuthController extends ApiController {
             case 'session': $this->response->data = $this->createSession(); break;
             case 'resetPassword': $this->response->data = $this->resetPassword(); break;
             case 'newPassword':   $this->response->data = $this->newPassword(); break;
-            default:              $this->response->errorJsonContent("Unexpected action", 400); return;
+            default:              $this->failRequest(400, "Unexpected action");
         }
     }
 

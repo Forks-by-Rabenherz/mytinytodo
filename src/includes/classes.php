@@ -198,16 +198,6 @@ class ApiResponse
         $this->code = 200;
     }
 
-    // deprecated, use ErrorApiResponse
-    function errorJsonContent(string $errorMessage, int $code): void
-    {
-        $this->data = [
-            'ok' => false,
-            'error' => htmlspecialchars($errorMessage)
-        ];
-        $this->code = $code;
-    }
-
     function send(): void
     {
         if (is_null($this->data) && is_null($this->code)) {
@@ -427,7 +417,7 @@ abstract class ApiController
      * Resolve an optional /user/{username}/... route parameter and set it as
      * the owner of the requested data.
      *
-     * Returns false and sets a 404 response when the user cannot be resolved.
+     * Throws a 404 HTTP error when the user cannot be resolved.
      */
     protected function resolveTargetUser(?string $username, bool $required = false): bool
     {
@@ -436,8 +426,7 @@ abstract class ApiController
         $username = trim((string)$username);
         if ($username === '') {
             if ($required) {
-                $this->response->errorJsonContent("User not found", 404);
-                return false;
+                $this->failRequest(404, "User not found");
             }
             return true;
         }
@@ -451,8 +440,7 @@ abstract class ApiController
         }
 
         if (!$targetUserId || (!$this->context->needAuth() && $targetUserId !== $this->context->viewerUserId())) {
-            $this->response->errorJsonContent("User not found", 404);
-            return false;
+            $this->failRequest(404, "User not found");
         }
 
         $this->context->setTargetUser((int)$targetUserId, $username);

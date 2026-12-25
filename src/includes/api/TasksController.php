@@ -178,21 +178,17 @@ class TasksController extends ApiController {
         $action = $this->req->jsonBody['action'] ?? '';
         $listId = (int)($this->req->jsonBody['list'] ?? 0);
         if ($listId <= 0) {
-            $this->response->errorJsonContent(__("listNotFound"), 404);
-            return;
+            $this->failRequest(404, __("listNotFound"));
         }
         $list = $this->access->checkAndGetListForCreate($listId);
         $isOwner = $this->access->canWriteToList($list);
         $authorId = $isOwner ? (int)$list->userId : (int)userId();
         $authorUsername = (string)(username() ?? '');
         if ($action == 'newFull') {
-            $result = $this->fullNewTaskInList($list, $authorId, $authorUsername, $isOwner);
+            $this->response->data = $this->fullNewTaskInList($list, $authorId, $authorUsername, $isOwner);
         }
         else {
-            $result = $this->newTaskInList($list, $authorId, $authorUsername, $isOwner);
-        }
-        if ($result !== null) {
-            $this->response->data = $result;
+            $this->response->data = $this->newTaskInList($list, $authorId, $authorUsername, $isOwner);
         }
     }
 
@@ -205,9 +201,6 @@ class TasksController extends ApiController {
     {
         $this->access->checkLoggedIn();
         $tasks = $this->getRequestedTasks();
-        if ($tasks === null) {
-            return;
-        }
 
         # delete one by one to send notification for each task
         $deleted = [];
@@ -232,9 +225,6 @@ class TasksController extends ApiController {
     {
         $this->access->checkLoggedIn();
         $tasks = $this->getRequestedTasks();
-        if ($tasks === null) {
-            return;
-        }
         $body = $this->req->jsonBody;
 
         # We determine which action to take based on the property specified in the request.
@@ -250,15 +240,10 @@ class TasksController extends ApiController {
             $this->response->data = $this->copyTasks($tasks, $list);
         }
         else if (isset($body['tagsAdd']) || isset($body['tagsRemove'])) {
-            $result = $this->updateTasksTags($tasks, $body);
-            if ($result !== null) {
-                # if null the response is already set in updateTasksTags
-                $this->response->data = $result;
-            }
+            $this->response->data = $this->updateTasksTags($tasks, $body);
         }
         else {
-            $this->response->errorJsonContent("Unexpected action", 400);
-            return;
+            $this->failRequest(400, "Unexpected action");
         }
     }
 
@@ -293,32 +278,28 @@ class TasksController extends ApiController {
      * Add or remove tags for multiple tasks.
      * @param Task[] $tasks
      * @param array $body
-     * @return array|null
+     * @return array
      * @throws Exception
      */
-    private function updateTasksTags(array $tasks, array $body): ?array
+    private function updateTasksTags(array $tasks, array $body): array
     {
         $addIds = $this->parseArrayOfTagIds($body['tagsAdd'] ?? []);
         $removeIds = $this->parseArrayOfTagIds($body['tagsRemove'] ?? []);
         if ($addIds === null || $removeIds === null) {
-            $this->response->errorJsonContent("Malformed field: `tagsAdd` or `tagsRemove`", 400);
-            return null;
+            $this->failRequest(400, "Malformed field: `tagsAdd` or `tagsRemove`");
         }
         if (!$addIds && !$removeIds) {
-            $this->response->errorJsonContent("No tags specified", 400);
-            return null;
+            $this->failRequest(400, "No tags specified");
         }
         if (array_intersect($addIds, $removeIds)) {
-            $this->response->errorJsonContent("Tag ids in `tagsAdd` and `tagsRemove` must not overlap", 400);
-            return null;
+            $this->failRequest(400, "Tag ids in `tagsAdd` and `tagsRemove` must not overlap");
         }
 
         $allIds = array_values(array_unique(array_merge($addIds, $removeIds)));
         $tagRepo = new TagRepo(DBConnection::instance());
         $tags = $tagRepo->getTagsByIds($allIds, $this->context->ownerUserId());
         if (count($tags) !== count($allIds)) {
-            $this->response->errorJsonContent("Tag not found", 404);
-            return null;
+            $this->failRequest(404, "Tag not found");
         }
 
         $repo = new TaskRepo(DBConnection::instance());
@@ -447,8 +428,7 @@ class TasksController extends ApiController {
         $repo = new TaskRepo(DBConnection::instance());
         $task = $repo->findTaskById($id);
         if (!$task) {
-            $this->response->errorJsonContent(__("taskNotFound"), 404);
-            return;
+            $this->failRequest(404, __("taskNotFound"));
         }
         $this->access->checkReadAccess($task->listId);
         $t = [
@@ -473,8 +453,7 @@ class TasksController extends ApiController {
         $repo = new TaskRepo(DBConnection::instance());
         $task = $repo->findTaskById($id);
         if (!$task) {
-            $this->response->errorJsonContent(__("taskNotFound"), 404);
-            return;
+            $this->failRequest(404, __("taskNotFound"));
         }
         $list = $this->access->checkAndGetListForRead($task->listId);
         if (!$this->access->canWriteToList($list)) {
@@ -496,8 +475,7 @@ class TasksController extends ApiController {
         $repo = new TaskRepo(DBConnection::instance());
         $task = $repo->findTaskById($id);
         if (!$task) {
-            $this->response->errorJsonContent(__("taskNotFound"), 404);
-            return;
+            $this->failRequest(404, __("taskNotFound"));
         }
         $this->access->checkReadAccess($task->listId);
         $noParent = boolval((int)_get('noParent', 0));
@@ -540,8 +518,7 @@ class TasksController extends ApiController {
         $repo = new TaskRepo(DBConnection::instance());
         $task = $repo->findTaskById($id);
         if (!$task) {
-            $this->response->errorJsonContent(__("taskNotFound"), 404);
-            return;
+            $this->failRequest(404, __("taskNotFound"));
         }
         $list = $this->access->checkAndGetListForRead($task->listId);
         $this->access->checkTaskForEdit($task, $list);
@@ -549,12 +526,7 @@ class TasksController extends ApiController {
 
         $action = $this->req->jsonBody['action'] ?? '';
         switch ($action) {
-            case 'edit':
-                $result = $this->editTask($task, $list, $isOwner);
-                if ($result !== null) {
-                    $this->response->data = $result;
-                }
-                break;
+            case 'edit':     $this->response->data = $this->editTask($task, $list, $isOwner); break;
             case 'complete': $this->response->data = $this->completeTask($task); break;
             case 'note':     $this->response->data = $this->editNote($task);     break;
             case 'move':
@@ -573,7 +545,7 @@ class TasksController extends ApiController {
                 if (!$isOwner) throw new AccessDeniedException();
                 $this->response->data = $this->deleteTask($task);
                 break; //compatibility
-            default:         $this->response->errorJsonContent("Unexpected action", 400); return;
+            default:         $this->failRequest(400, "Unexpected action");
         }
     }
 
@@ -592,8 +564,7 @@ class TasksController extends ApiController {
         $repo = new TaskRepo(DBConnection::instance());
         $task = $repo->findTaskById($id);
         if (!$task) {
-            $this->response->errorJsonContent(__("taskNotFound"), 404);
-            return;
+            $this->failRequest(404, __("taskNotFound"));
         }
         $this->access->checkWriteAccess($task->listId);
 
@@ -601,14 +572,12 @@ class TasksController extends ApiController {
         $hasAfter = array_key_exists('afterId', $body);
         $hasBefore = array_key_exists('beforeId', $body);
         if ($hasAfter === $hasBefore) {
-            $this->response->errorJsonContent("Exactly one of `afterId` or `beforeId` must be set", 400);
-            return;
+            $this->failRequest(400, "Exactly one of `afterId` or `beforeId` must be set");
         }
         $isAfter = $hasAfter;
         $anchorId = (int)($isAfter ? $body['afterId'] : $body['beforeId']);
         if ($anchorId <= 0) {
-            $this->response->errorJsonContent("Unexpected task id in `". ($isAfter ? 'afterId' : 'beforeId'). "`", 400);
-            return;
+            $this->failRequest(400, "Unexpected task id in `". ($isAfter ? 'afterId' : 'beforeId'). "`");
         }
         if ($anchorId === $task->id) {
             # already in place
@@ -625,12 +594,10 @@ class TasksController extends ApiController {
 
         $result = $repo->changeTaskPosition($task, $anchorId, $isAfter);
         if ($result === null) {
-            $this->response->errorJsonContent(__("taskNotFound"), 404);
-            return;
+            $this->failRequest(404, __("taskNotFound"));
         }
         if ($result === false) {
-            $this->response->errorJsonContent("Anchor task is in another list or has another completion state", 409);
-            return;
+            $this->failRequest(409, "Anchor task is in another list or has another completion state");
         }
 
         MTTNotificationCenter::postNotification(MTTNotification::didEditTask, [
@@ -658,9 +625,6 @@ class TasksController extends ApiController {
     function getParentSuggestions(): void
     {
         $listId = $this->suggestionsListId();
-        if ($listId === 0) {
-            return;
-        }
         $q = trim((string)_get('q'));
         $excludeId = (int)_get('exclude');
         $tasks = (new TaskRepo(DBConnection::instance()))->suggestTasks($listId, $q, $excludeId, 8);
@@ -677,9 +641,6 @@ class TasksController extends ApiController {
     function getChildSuggestions(): void
     {
         $listId = $this->suggestionsListId();
-        if ($listId === 0) {
-            return;
-        }
         $q = trim((string)_get('q'));
         $excludeId = (int)_get('exclude');
         $tasks = (new TaskRepo(DBConnection::instance()))->suggestTasks($listId, $q, $excludeId, 8, true);
@@ -695,8 +656,7 @@ class TasksController extends ApiController {
     {
         $listId = (int)_get('list');
         if ($listId <= 0) {
-            $this->response->errorJsonContent(__("listNotFound"), 404);
-            return 0;
+            $this->failRequest(404, __("listNotFound"));
         }
         $list = $this->access->checkAndGetListForRead($listId);
         if (!$this->access->canWriteToList($list)) {
@@ -773,8 +733,7 @@ class TasksController extends ApiController {
         $this->access->checkLoggedIn();
         $note = $this->req->jsonBody['note'] ?? '';
         if (!is_string($note)) {
-            $this->response->errorJsonContent("Malformed field: `note`", 400);
-            return;
+            $this->failRequest(400, "Malformed field: `note`");
         }
         $this->response->data = [
             'ok' => true,
@@ -796,8 +755,7 @@ class TasksController extends ApiController {
         $lists = $this->req->jsonBody['lists'] ?? [];
 
         if (!is_array($lists)) {
-            $this->response->errorJsonContent("Invalid argument", 400);
-            return;
+            $this->failRequest(400, "Invalid argument");
         }
 
         # remove lists without access granted
@@ -1143,15 +1101,13 @@ class TasksController extends ApiController {
 
     /**
      * Reads ids from request body, loads tasks and checks write access to their lists.
-     * Sets error response and returns null on failure.
-     * @return Task[]|null
+     * @return Task[]
      */
-    private function getRequestedTasks(): ?array
+    private function getRequestedTasks(): array
     {
         $ids = $this->req->jsonBody['ids'] ?? '';
         if (!is_array($ids) || !array_is_list($ids) || empty($ids)) {
-            $this->response->errorJsonContent("Malformed field: `ids`", 400);
-            return null;
+            $this->failRequest(400, "Malformed field: `ids`");
         }
 
         /** @var Task[] $tasks */
@@ -1166,8 +1122,7 @@ class TasksController extends ApiController {
             $tasks[] = $task;
         }
         if (empty($tasks)) {
-            $this->response->errorJsonContent(__("taskNotFound"), 404);
-            return null;
+            $this->failRequest(404, __("taskNotFound"));
         }
         foreach (array_unique($listIds) as $listId) {
             $this->access->checkWriteAccess($listId);

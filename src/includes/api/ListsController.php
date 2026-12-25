@@ -56,7 +56,7 @@ class ListsController extends ApiController {
         switch ($action) {
             case 'order': $this->response->data = $this->changeListOrder(userId()); break; //compatibility
             case 'new':   $this->response->data = $this->createList(userId()); break;      //http 201?
-            default:      $this->response->errorJsonContent("Unexpected action", 400); return;
+            default:      $this->failRequest(400, "Unexpected action");
         }
     }
 
@@ -71,7 +71,7 @@ class ListsController extends ApiController {
         $action = $this->req->jsonBody['action'] ?? '';
         switch ($action) {
             case 'order': $this->response->data = $this->changeListOrder(userId()); break;
-            default:      $this->response->errorJsonContent("Unexpected action", 400); return;
+            default:      $this->failRequest(400, "Unexpected action");
         }
     }
 
@@ -131,18 +131,13 @@ class ListsController extends ApiController {
         switch ($action) {
             case 'rename':         $this->response->data = $this->renameList($list);     break;
             case 'sort':           $this->response->data = $this->sortList($list);       break;
-            case 'publish':
-                $result = $this->publishList($list);
-                if ($result !== null) {
-                    $this->response->data = $result;
-                }
-                break;
+            case 'publish':        $this->response->data = $this->publishList($list);   break;
             case 'enableFeedKey':  $this->response->data = $this->enableFeedKey($list);  break;
             case 'showNotes':      $this->response->data = $this->showNotes($list);      break;
             case 'hide':           $this->response->data = $this->hideList($list);       break;
             case 'clearCompleted': $this->response->data = $this->clearCompleted($list); break;
             case 'delete':         $this->response->data = $this->deleteList($list);     break; //compatibility
-            default:               $this->response->errorJsonContent("Unexpected action", 400); return;
+            default:               $this->failRequest(400, "Unexpected action");
         }
     }
 
@@ -208,12 +203,11 @@ class ListsController extends ApiController {
         ];
     }
 
-    private function publishList(TaskList $list): ?array
+    private function publishList(TaskList $list): array
     {
         $published = TaskListAccess::tryFrom((int)($this->req->jsonBody['publish'] ?? 0));
         if ($published === null) {
-            $this->response->errorJsonContent("Invalid value of `publish`", 400);
-            return null;
+            $this->failRequest(400, "Invalid value of `publish`");
         }
         $list->setPublished($published);
         $repo = new ListRepo(DBConnection::instance());
