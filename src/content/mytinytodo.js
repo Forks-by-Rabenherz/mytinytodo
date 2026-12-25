@@ -167,7 +167,7 @@ const mtt = window.mytinytodo = {
         showdateInline: false,
         firstdayofweek: 1,
         touchDevice: false,
-        calendarIcon: 'calendar.png', // need themeUrl+icon
+        calendarIcon: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', // transparent, the icon is drawn by CSS mask
         history: true,
         markdown: true,
         viewTaskOnClick: false,

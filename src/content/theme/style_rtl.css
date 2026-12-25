@@ -69,9 +69,9 @@ select.form-input {
   padding-left: calc(1rem + 10px);
 }
 .ui-datepicker select {
-  background-position: top 2px left 4px;
-  padding-right: 3px;
-  padding-left: calc(1rem + 7px);
+  background-position: top 4px left 5px;
+  padding-right: 4px;
+  padding-left: calc(1rem + 8px);
 }
 #pagination > select {
   background-position: top 5px left 5px;

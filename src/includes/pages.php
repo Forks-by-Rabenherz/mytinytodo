@@ -93,7 +93,6 @@ function jsOptions()
         "showdateInline" => Config::get('showdateInline') ? true : false,
         "duedatepickerformat" => htmlspecialchars(Config::get('dateformat2')),
         "firstdayofweek" => (int) Config::get('firstdayofweek'),
-        "calendarIcon" => get_mttinfo('theme_url'). 'images/calendar.svg',
         "autotag" => Config::get('autotag') ? true : false,
         "markdown" => Config::get('markup') == 'v1' ? false : true,
         "newTaskCounter" => Config::get('newTaskCounter') ? true : false,
