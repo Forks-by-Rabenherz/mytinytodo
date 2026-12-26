@@ -158,6 +158,14 @@ final class ApiApplication
     }
 
     /**
+     * @param array<string, mixed> $methods
+     */
+    private static function allowedMethods(array $methods): string
+    {
+        return implode(', ', array_keys($methods));
+    }
+
+    /**
      * @param array<string, array<string, array{0: class-string, 1: string, 2?: bool, 3?: int}>> $endpoints
      */
     private function dispatch(array $endpoints, ApiRequest $req, ApiResponse $response, RequestContext $context): ApiResponse
@@ -172,7 +180,9 @@ final class ApiApplication
 
             $classDescr = $methods[$req->method] ?? null;
             if (is_null($classDescr)) {
-                return new ErrorApiResponse("Unknown method for resource", 405);
+                $errorResponse = new ErrorApiResponse("Unknown method for resource", 405);
+                $errorResponse->setHeader('Allow', self::allowedMethods($methods));
+                return $errorResponse;
             }
             if (!is_array($classDescr) || count($classDescr) < 2 || !is_string($classDescr[0]) || !is_string($classDescr[1])) {
                 return new ErrorApiResponse("Incorrect method definition", 500);

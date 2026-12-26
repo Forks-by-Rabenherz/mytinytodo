@@ -199,6 +199,13 @@ class ApiResponse
     public $data = null;
     public $contentType = 'application/json';
     public $code = null;
+    /** @var array<string, string> */
+    public array $headers = [];
+
+    public function setHeader(string $name, string $value): void
+    {
+        $this->headers[$name] = $value;
+    }
 
     // deprecated
     function htmlContent(string $content): void
@@ -216,15 +223,25 @@ class ApiResponse
         if (!is_null($this->code)) {
             http_response_code($this->code);
         }
-        if ($this->contentType === 'application/json') {
-            header('Content-type: application/json; charset=utf-8');
-            echo json_encode($this->data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES). "\n";
-        }
-        else {
-            header('Content-type: '. $this->contentType);
-            echo $this->data;
+        $this->sendHeaders();
+        if ($this->data !== null) {
+            if ($this->contentType === 'application/json') {
+                header('Content-type: application/json; charset=utf-8');
+                echo json_encode($this->data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES). "\n";
+            }
+            else {
+                header('Content-type: '. $this->contentType);
+                echo $this->data;
+            }
         }
         $this->notifyDidFinishRequest();
+    }
+
+    protected function sendHeaders(): void
+    {
+        foreach ($this->headers as $name => $value) {
+            header($name. ': '. $value);
+        }
     }
 
     protected function notifyDidFinishRequest(): void
@@ -366,6 +383,7 @@ class FileApiResponse extends ApiResponse
         $downloadName = str_replace(["\r", "\n"], '', $this->downloadName);
 
         http_response_code($this->code);
+        $this->sendHeaders();
         header('Content-type: '. $this->contentType);
         header('Content-disposition: attachment; filename='. $downloadName);
 
