@@ -136,15 +136,25 @@ class ApiRequest
         return $contentType === 'application/json';
     }
 
+    /**
+     * Decodes the request body into `$jsonBody`.
+     * Returns the decoded body, or false when a non-empty body is not valid JSON.
+     * An empty body and valid JSON values that are not arrays result in an empty array.
+     * @return array|false
+     */
     function decodeJsonBody() {
         $rawBody = file_get_contents('php://input');
-        $this->jsonBody = json_decode( $rawBody, true, 10, JSON_INVALID_UTF8_SUBSTITUTE );
-        if (is_string($rawBody) && $rawBody !== '' && JSON_ERROR_NONE !== json_last_error()) {
-            error_log('Failed to decode JSON body: '. json_last_error_msg());
-        }
-        if (!is_array($this->jsonBody)) {
+        if (!is_string($rawBody) || $rawBody === '') {
             $this->jsonBody = [];
+            return $this->jsonBody;
         }
+        $decoded = json_decode( $rawBody, true, 10, JSON_INVALID_UTF8_SUBSTITUTE );
+        if (JSON_ERROR_NONE !== json_last_error()) {
+            error_log('Failed to decode JSON body: '. json_last_error_msg());
+            $this->jsonBody = [];
+            return false;
+        }
+        $this->jsonBody = is_array($decoded) ? $decoded : [];
         return $this->jsonBody;
     }
 

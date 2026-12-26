@@ -136,7 +136,9 @@ final class ApiApplication
     {
         # Decode JSON body for all non-GET requests
         if ($req->method !== 'GET' && ApiRequest::isJsonContentType($req->contentType)) {
-            $req->decodeJsonBody();
+            if ($req->decodeJsonBody() === false) {
+                return new ErrorApiResponse("Failed to parse JSON body", 400);
+            }
             # Simulate REST API http methods.
             # The `_method` field is allowed only in POST requests and only with the whitelisted values.
             if ($req->method === 'POST' && array_key_exists('_method', $req->jsonBody)) {
