@@ -130,6 +130,27 @@ class ApiHttpTest extends TestCase
         $this->assertDenied($r);
     }
 
+    public function testGuestDeniedResponseIsJsonWithCharsetInContentType(): void
+    {
+        $cases = [
+            'application/json; charset=utf-8',
+            'application/json;charset=UTF-8',
+            'Application/JSON ; charset=utf-8',
+        ];
+        foreach ($cases as $contentType) {
+            $r = $this->api('GET', '/lists', null, [
+                'token' => false,
+                'cookies' => false,
+                'headers' => ['Content-Type: '. $contentType],
+            ]);
+            $message = $contentType. "\n". $this->requestMessage($r);
+            $this->assertStatus(403, $r);
+            $this->assertStringContainsString('content-type: application/json', strtolower(implode("\n", $r['headers'])));
+            $this->assertSame(1, $r['json']['denied'] ?? null, $message);
+            $this->assertSame(false, $r['json']['ok'] ?? null, $message);
+        }
+    }
+
     public function testGuestReadsOnlyPublishedLists(): void
     {
         $this->bootstrapGuestSession();
@@ -645,8 +666,8 @@ class ApiHttpTest extends TestCase
             'action' => 'clearCompleted',
         ]));
 
-        // POST is a compatibility alias for PUT
-        $this->assertStatus(200, $this->api('POST', '/lists/'. $listId, [
+        // POST on a single list is not allowed
+        $this->assertStatus(405, $this->api('POST', '/lists/'. $listId, [
             'action' => 'rename',
             'name' => 'Alias renamed',
         ]));
@@ -690,17 +711,11 @@ class ApiHttpTest extends TestCase
             'PUT /lists: unknown action' => [
                 'PUT', '/lists', ['action' => 'unknown'],
             ],
-            'POST /lists/{id}: missing action' => [
-                'POST', '/lists/'. self::ALICE_PRIVATE_LIST, ['name' => 'No action'],
-            ],
             'PUT /lists/{id}: missing action' => [
                 'PUT', '/lists/'. self::ALICE_PRIVATE_LIST, ['name' => 'No action'],
             ],
             'PUT /lists/{id}: unknown action' => [
                 'PUT', '/lists/'. self::ALICE_PRIVATE_LIST, ['action' => 'unknown'],
-            ],
-            'POST /tasks/{id}: missing action' => [
-                'POST', '/tasks/'. self::ALICE_PRIVATE_TASK, [],
             ],
             'PUT /tasks/{id}: missing action' => [
                 'PUT', '/tasks/'. self::ALICE_PRIVATE_TASK, [],
@@ -731,6 +746,169 @@ class ApiHttpTest extends TestCase
         ]);
         $this->assertStatus(200, $r);
         $this->assertTrue($r['json']['ok'] ?? false);
+    }
+
+    public function testMethodOverrideAcceptsPatchAndDelete(): void
+    {
+        $this->login('alice', self::ALICE_PASSWORD);
+
+        $r = $this->api('POST', '/tasks', [
+            '_method' => 'patch',
+            'ids' => [self::ALICE_PRIVATE_TASK],
+            'compl' => 1,
+        ]);
+        $this->assertStatus(200, $r);
+        $this->assertTrue($r['json']['ok'] ?? false);
+        $this->assertSame(self::ALICE_PRIVATE_TASK, $r['json']['list'][0]['id'] ?? null);
+
+        $r = $this->api('POST', '/tasks', [
+            '_method' => 'DELETE',
+            'ids' => [self::ALICE_PRIVATE_TASK],
+        ]);
+        $this->assertStatus(200, $r);
+        $this->assertTrue($r['json']['ok'] ?? false);
+
+        $r = $this->api('GET', '/tasks/'. self::ALICE_PRIVATE_TASK);
+        $this->assertStatus(404, $r);
+    }
+
+    public function testMethodOverrideRejectsInvalidValues(): void
+    {
+        $this->login('alice', self::ALICE_PASSWORD);
+
+        $cases = [
+            'GET is not allowed' => [
+                '_method' => 'GET',
+                'action' => 'order',
+                'order' => [self::ALICE_PRIVATE_LIST, self::ALICE_PUBLIC_LIST],
+            ],
+            'POST is not allowed' => [
+                '_method' => 'POST',
+                'action' => 'order',
+                'order' => [self::ALICE_PRIVATE_LIST, self::ALICE_PUBLIC_LIST],
+            ],
+            'unknown method' => [
+                '_method' => 'PATCHED',
+                'action' => 'order',
+                'order' => [self::ALICE_PRIVATE_LIST, self::ALICE_PUBLIC_LIST],
+            ],
+            'numeric value' => [
+                '_method' => 123,
+                'action' => 'order',
+                'order' => [self::ALICE_PRIVATE_LIST, self::ALICE_PUBLIC_LIST],
+            ],
+            'array value' => [
+                '_method' => ['PUT'],
+                'action' => 'order',
+                'order' => [self::ALICE_PRIVATE_LIST, self::ALICE_PUBLIC_LIST],
+            ],
+            'null value' => [
+                '_method' => null,
+                'action' => 'order',
+                'order' => [self::ALICE_PRIVATE_LIST, self::ALICE_PUBLIC_LIST],
+            ],
+        ];
+        foreach ($cases as $label => $body) {
+            $r = $this->api('POST', '/lists', $body);
+            $message = $label. "\n". $this->requestMessage($r);
+            $this->assertStatus(400, $r);
+            $this->assertSame(false, $r['json']['ok'] ?? null, $message);
+            $this->assertSame('Unexpected method', $r['json']['error'] ?? null, $message);
+        }
+    }
+
+    public function testMethodOverrideIsIgnoredForNonPostRequests(): void
+    {
+        $this->login('alice', self::ALICE_PASSWORD);
+
+        $r = $this->api('PUT', '/lists/'. self::ALICE_PRIVATE_LIST, [
+            '_method' => 'DELETE',
+            'action' => 'rename',
+            'name' => 'Renamed despite override',
+        ]);
+        $this->assertStatus(200, $r);
+        $this->assertTrue($r['json']['ok'] ?? false);
+
+        $r = $this->api('GET', '/lists/'. self::ALICE_PRIVATE_LIST);
+        $this->assertStatus(200, $r);
+        $this->assertSame('Renamed despite override', $r['json']['name'] ?? null);
+    }
+
+
+    public function testValidationErrorsUseHttpStatusCodes(): void
+    {
+        $this->login('alice', self::ALICE_PASSWORD);
+
+        $cases = [
+            'create list: empty name' => [
+                400, 'POST', '/lists', ['action' => 'new', 'name' => '   '], 'Empty list name',
+            ],
+            'create list: missing name' => [
+                400, 'POST', '/lists', ['action' => 'new'], 'Empty list name',
+            ],
+            'create list: non-string name' => [
+                400, 'POST', '/lists', ['action' => 'new', 'name' => ['x']], 'Malformed field: `name`',
+            ],
+            'create list: non-string name is stringified' => [
+                400, 'POST', '/lists', ['action' => 'new', 'name' => 123], 'Malformed field: `name`',
+            ],
+            'list order: invalid order' => [
+                400, 'POST', '/lists', ['action' => 'order', 'order' => 'bad'], 'Invalid value of `order`',
+            ],
+            'put list order: missing order' => [
+                400, 'PUT', '/lists', ['action' => 'order'], 'Invalid value of `order`',
+            ],
+            'rename list: empty name' => [
+                400, 'PUT', '/lists/'. self::ALICE_PRIVATE_LIST,
+                ['action' => 'rename', 'name' => '  '], 'Empty list name',
+            ],
+            'rename list: non-string name' => [
+                400, 'PUT', '/lists/'. self::ALICE_PRIVATE_LIST,
+                ['action' => 'rename', 'name' => 5], 'Malformed field: `name`',
+            ],
+            'create task: empty title' => [
+                400, 'POST', '/tasks', [
+                    'action' => 'newSimple', 'list' => self::ALICE_PRIVATE_LIST, 'title' => '  ',
+                ], 'Invalid argument',
+            ],
+            'create full task: empty title' => [
+                400, 'POST', '/tasks', [
+                    'action' => 'newFull', 'list' => self::ALICE_PRIVATE_LIST, 'title' => '',
+                ], 'Invalid argument',
+            ],
+            'edit task: empty title' => [
+                400, 'PUT', '/tasks/'. self::ALICE_PRIVATE_TASK,
+                ['action' => 'edit', 'title' => '', 'note' => ''], 'Invalid argument',
+            ],
+            'move task: missing target' => [
+                400, 'PUT', '/tasks/'. self::ALICE_PRIVATE_TASK,
+                ['action' => 'move', 'to' => 0], 'Failed to move a task',
+            ],
+            'move task: same list' => [
+                400, 'PUT', '/tasks/'. self::ALICE_PRIVATE_TASK,
+                ['action' => 'move', 'to' => self::ALICE_PRIVATE_LIST], 'Failed to move a task',
+            ],
+            'bulk move: nothing moved' => [
+                409, 'PATCH', '/tasks', [
+                    'ids' => [self::ALICE_PRIVATE_TASK], 'listId' => self::ALICE_PRIVATE_LIST,
+                ], 'Failed to move tasks',
+            ],
+        ];
+        foreach ($cases as $label => [$status, $method, $path, $body, $error]) {
+            $r = $this->api($method, $path, $body);
+            $message = $label. "\n". $this->requestMessage($r);
+            $this->assertStatus($status, $r);
+            $this->assertSame(false, $r['json']['ok'] ?? null, $message);
+            $this->assertSame($error, $r['json']['error'] ?? null, $message);
+        }
+
+        // The failed requests must not change data.
+        $r = $this->api('GET', '/lists/'. self::ALICE_PRIVATE_LIST);
+        $this->assertStatus(200, $r);
+        $this->assertNotSame('  ', $r['json']['name'] ?? null);
+        $r = $this->api('GET', '/tasks/'. self::ALICE_PRIVATE_TASK);
+        $this->assertStatus(200, $r);
+        $this->assertSame('Alice private task', $r['json']['list'][0]['titleText'] ?? null);
     }
 
 
@@ -786,8 +964,8 @@ class ApiHttpTest extends TestCase
             'to' => self::ALICE_PUBLIC_LIST,
         ]));
 
-        // POST is a compatibility alias for PUT
-        $this->assertStatus(200, $this->api('POST', '/tasks/'. $taskId, [
+        // POST on a single task is not allowed
+        $this->assertStatus(405, $this->api('POST', '/tasks/'. $taskId, [
             'action' => 'complete',
             'compl' => 0,
         ]));
@@ -1054,7 +1232,7 @@ class ApiHttpTest extends TestCase
             'title' => 'Bad subtask',
             'parentId' => self::ALICE_PUBLIC_TASK,
         ]);
-        $this->assertStatus(200, $r);
+        $this->assertStatus(400, $r);
         $this->assertFalse($r['json']['ok'] ?? true);
         $this->assertSame('Invalid parent task', $r['json']['error'] ?? '');
 
@@ -1106,18 +1284,18 @@ class ApiHttpTest extends TestCase
             'duedate' => '',
             'parentId' => self::ALICE_PRIVATE_TASK,
         ]);
-        $this->assertStatus(200, $r);
+        $this->assertStatus(400, $r);
         $this->assertFalse($r['json']['ok'] ?? true);
         $this->assertSame('Invalid parent task', $r['json']['error'] ?? '');
 
         // Move restrictions
         $r = $this->api('PUT', '/tasks/'. $subId, ['action' => 'move', 'to' => self::ALICE_PUBLIC_LIST]);
-        $this->assertStatus(200, $r);
+        $this->assertStatus(409, $r);
         $this->assertFalse($r['json']['ok'] ?? true);
         $this->assertSame('Task with parent or subtasks can not be moved', $r['json']['error'] ?? '');
 
         $r = $this->api('PUT', '/tasks/'. $parentId, ['action' => 'move', 'to' => self::ALICE_PUBLIC_LIST]);
-        $this->assertStatus(200, $r);
+        $this->assertStatus(409, $r);
         $this->assertFalse($r['json']['ok'] ?? true);
 
         // Bulk move skips related tasks and moves a simple one
@@ -1370,7 +1548,7 @@ class ApiHttpTest extends TestCase
             'action' => 'parent',
             'parentId' => self::ALICE_PRIVATE_TASK,
         ]);
-        $this->assertStatus(200, $r);
+        $this->assertStatus(400, $r);
         $this->assertFalse($r['json']['ok'] ?? true);
         $this->assertSame('Invalid parent task', $r['json']['error'] ?? '');
 
@@ -1379,7 +1557,7 @@ class ApiHttpTest extends TestCase
             'action' => 'parent',
             'parentId' => $parentId,
         ]);
-        $this->assertStatus(200, $r);
+        $this->assertStatus(400, $r);
         $this->assertFalse($r['json']['ok'] ?? true);
 
         // Unknown task produces 404
@@ -1780,6 +1958,69 @@ class ApiHttpTest extends TestCase
         $this->assertStatus(404, $r);
     }
 
+    public function testMethodNotAllowedReturnsAllowHeader(): void
+    {
+        $this->login('alice', self::ALICE_PASSWORD);
+
+        $cases = [
+            'single list' => ['PATCH', '/lists/'. self::ALICE_PRIVATE_LIST, 'GET, PUT, DELETE'],
+            'lists collection' => ['PATCH', '/lists', 'GET, POST, PUT'],
+            'tasks collection' => ['PUT', '/tasks', 'GET, POST, PATCH, DELETE'],
+            'single task' => ['PATCH', '/tasks/'. self::ALICE_PRIVATE_TASK, 'GET, PUT, DELETE'],
+            'auth action' => ['GET', '/session', 'POST'],
+        ];
+        foreach ($cases as $label => [$method, $path, $allow]) {
+            $r = $this->api($method, $path, []);
+            $message = $label. "\n". $this->requestMessage($r);
+            $this->assertStatus(405, $r);
+            $this->assertSame(false, $r['json']['ok'] ?? null, $message);
+            $this->assertSame($allow, $this->responseHeader($r, 'Allow'), $message);
+        }
+
+        // Unknown endpoints stay 404 and do not advertise allowed methods.
+        $r = $this->api('GET', '/unknown-endpoint');
+        $this->assertStatus(404, $r);
+        $this->assertNull($this->responseHeader($r, 'Allow'));
+    }
+
+    public function testMalformedJsonBodyIsRejected(): void
+    {
+        $this->login('alice', self::ALICE_PASSWORD);
+
+        $cases = [
+            'truncated object' => '{"action": "new", "name":',
+            'trailing garbage' => '{"action": "new"} x',
+            'single quotes' => "{'action': 'new'}",
+            'unescaped control character' => "{\"action\": \"new\", \"name\": \"a\nb\"}",
+            'broken _method request' => '{"_method": "PUT", "action": "order",',
+        ];
+        foreach ($cases as $label => $raw) {
+            $r = $this->api('POST', '/lists', null, ['rawBody' => $raw]);
+            $message = $label. "\n". $this->requestMessage($r);
+            $this->assertStatus(400, $r);
+            $this->assertSame(false, $r['json']['ok'] ?? null, $message);
+            $this->assertSame('Failed to parse JSON body', $r['json']['error'] ?? null, $message);
+        }
+
+        // The request must not be dispatched: no list was created.
+        $r = $this->api('GET', '/lists');
+        $this->assertStatus(200, $r);
+        $names = array_column($r['json']['list'] ?? [], 'name');
+        $this->assertNotContains('a', $names);
+
+        // Empty body and valid JSON scalars are still allowed.
+        $r = $this->api('POST', '/tasks/previewNote', null, ['rawBody' => '']);
+        $this->assertStatus(200, $r);
+        $this->assertTrue($r['json']['ok'] ?? false);
+
+        foreach (['null', '123', '"text"'] as $raw) {
+            $r = $this->api('POST', '/tasks/previewNote', null, ['rawBody' => $raw]);
+            $message = $raw. "\n". $this->requestMessage($r);
+            $this->assertStatus(200, $r);
+            $this->assertTrue($r['json']['ok'] ?? false, $message);
+        }
+    }
+
 
 
     /* HTTP helpers */
@@ -1871,7 +2112,12 @@ class ApiHttpTest extends TestCase
             }
         }
 
-        $content = ($body === null) ? '' : (string)json_encode($body, JSON_UNESCAPED_UNICODE);
+        if (isset($options['rawBody'])) {
+            $content = (string)$options['rawBody'];
+        }
+        else {
+            $content = ($body === null) ? '' : (string)json_encode($body, JSON_UNESCAPED_UNICODE);
+        }
         $headers[] = 'Content-Length: '. strlen($content);
         $headers[] = 'Connection: close';
 
@@ -1990,6 +2236,19 @@ class ApiHttpTest extends TestCase
         $this->assertStatus(403, $r);
         $this->assertSame(1, $r['json']['denied'] ?? null, $this->requestMessage($r));
         $this->assertSame(false, $r['json']['ok'] ?? null, $this->requestMessage($r));
+    }
+
+    /**
+     * @param array{status: ?int, headers: array<int, string>, body: string, json: ?array} $r
+     */
+    private function responseHeader(array $r, string $name): ?string
+    {
+        foreach ($r['headers'] as $header) {
+            if (stripos($header, $name. ':') === 0) {
+                return trim(substr($header, strlen($name) + 1));
+            }
+        }
+        return null;
     }
 
     /**
