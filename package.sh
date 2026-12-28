@@ -67,6 +67,7 @@ rm -f mtt-cmd.php
 rm -f mtt-emergency.php
 rm -f content/theme/images/svg2base64.php
 rm -f worker.php
+rm -rf ext/_examples
 touch content/theme/custom.css
 
 cd ..
